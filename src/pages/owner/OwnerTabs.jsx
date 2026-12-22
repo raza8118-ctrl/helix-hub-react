@@ -307,7 +307,9 @@ export function OwnerSecurity({ owner, rows, ready, onTwoStepChange }) {
                     <td className="text-sm">{OWNER_ACTIONS[l.action] ?? l.action.replace(/_/g, ' ')}</td>
                     <td className="text-sm">{coName(l.company_code)}</td>
                     <td className="text-sm">{l.target ?? ''}</td>
-                    <td className="text-sm text-muted">{l.details?.reason ?? l.details?.message ?? (l.details?.changed ? `Changed: ${l.details.changed.join(', ')}` : l.details?.to ? `${l.details.from ?? '?'} → ${l.details.to}` : '')}{l.details?.ip ? `IP ${l.details.ip}` : ''}</td>
+                    <td className="text-sm text-muted">{l.details?.reason ?? l.details?.message ?? (Array.isArray(l.details?.changed) ? `Changed: ${l.details.changed.join(', ')}`
+                      : typeof l.details?.changed === 'number' ? `${l.details.table ? `${l.details.table}: ` : ''}${l.details.added ?? 0} added · ${l.details.changed} changed · ${l.details.removed ?? 0} removed`   // master history counts
+                      : l.details?.to ? `${l.details.from ?? '?'} → ${l.details.to}` : '')}{l.details?.ip ? `IP ${l.details.ip}` : ''}</td>
                   </tr>
                 ))}
                 {!shownLog.length && <tr><td colSpan={6} className="center text-muted">Nothing logged yet</td></tr>}
