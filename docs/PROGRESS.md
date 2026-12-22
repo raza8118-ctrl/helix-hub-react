@@ -23,7 +23,7 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 
 ## ▶ Current step
 
-**AI server function "ai" — Gemini for testing (PO "Go" 2026-11-12) — IN PROGRESS, Stage 1.** One Edge Function `ai` for every AI
+**AI server function "ai" — Gemini for testing (PO "Go" 2026-11-12) — IN PROGRESS, Stage 2 (Stage 1 approved).** One Edge Function `ai` for every AI
 feature (AI email, Ask Helix + Auth checklist, Appeal AI wording, bulletin reading, payer suggestions, reports summary, Coding
 Assistant); keys only from Supabase secrets GEMINI_API_KEY / ANTHROPIC_API_KEY (never in chat / code / browser). The app keeps sending
 its Anthropic-style request + a feature name; the function translates to / from Gemini (system, text, PDF / images, tools, JSON
@@ -61,6 +61,17 @@ signature kept); Coding Assistant suggestCodes → I11.0 primary, I50.23, E11.65
 limit for Acme Health is 95 days.", signature on the tool_use) works. Model set back to `gemini-3.8-flash`. Usage rows show feature +
 provider + model + tokens, no text. A full Ask Helix run in the background tab stalled while loading its data (before any AI call)
 — to re-check in the page in Stage 2. Idea for Stage 2: on Gemini 503, retry once and then fall back to the next Flash model.
+
+**Stage 2 BUILT — one redeploy + Ask Helix test left (2026-12-21).** Pushed 5992734: Owner Console → Platform → AI (provider, live
+model list, mode, BAA, AI per company, 30-day usage per feature), Testing banner on every AI screen, browser-side block, Gemini busy
+(503) retry + next Flash model. Migration 59 (ai_owner_check, service role only) run 2026-11-12; function redeployed the same day.
+Owner Console → Security crashed on master-history log lines (details.changed is a count there) → fixed (64dda97).
+Tested 2026-12-21 in 3Gen with made-up text: banner shows on Coding Assistant; text with an MBI → "Not sent", no request made;
+Suggest codes → I11.0, I50.23, E11.65, Z79.4. **Found:** Gemini held requests open without answering (95 s and 38 s; the function
+itself answers in 0.4 s) and nothing had a time limit → function now gives each model 30 s (50 s with a PDF / image), then the next
+Flash model, 130 s in total, then 504; the app stops waiting at 145 s with a plain message. Checked locally with a fake Gemini (hang,
+busy, all silent, 400, MBI). ⚠ The function change is in the repo but NOT DEPLOYED yet (PO must sign in to Supabase).
+Not tested yet: Save and the company AI switch on the AI page; Ask Helix end to end (page is off in 3Gen — use Test Co).
 
 **Coding Assistant Phase A (PO "Go" 2026-11-11) — DONE (all 3 stages approved 2026-11-11; AI suggestions still to verify once the AI account has credit).** (Company Data Stage 4 below still waits for the PO's own
 save test.) Workbench → "Coding Assistant" for admins + team Coding (+ grant key coding_assistant). Text box (diagnosis statements

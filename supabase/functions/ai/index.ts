@@ -7,6 +7,7 @@
 //   5. answers in the Anthropic shape the app already reads, and logs who / when / feature / provider / model / tokens
 //      (rcm.ai_log_usage_v2). It never stores or logs the request or the answer.
 //   Gemini busy (503): one retry, then the next Flash model (FALLBACK_MODELS); the answer says which model replied.
+//   Gemini silent: after 30 s (50 s with a PDF / image) straight to the next Flash model; 130 s in total, then 504.
 //   Owner Console → Platform → AI: POST { action: 'models' } with x-helix-owner-user + x-helix-owner → the providers' model lists.
 // Deploy: Supabase → Edge Functions → Deploy a new function → name "ai" → paste this file. Secrets: Edge Functions → Secrets.
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -14,6 +15,9 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 const MAX_TOKENS = 16000;
 const CLAUDE_MODELS = new Set(['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5']);
 const FALLBACK_MODELS = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];   // when the chosen Gemini model is busy
+const TRY_MS = 30000;          // one Gemini model may take this long…
+const TRY_FILE_MS = 50000;     // …or this long when a PDF / image is attached
+const TOTAL_MS = 130000;       // all tries together (Supabase ends a request at 150 s)
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -177,19 +181,35 @@ Deno.serve(async req => {
     const key = Deno.env.get('GEMINI_API_KEY');
     if (!key) return reply(403, { code: 'NO_KEY', message: 'The Gemini key (secret GEMINI_API_KEY) is not set on the server.' });
     const payload = JSON.stringify(toGemini(body));
-    const call = (m: string) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`, {
-      method: 'POST', headers: { 'x-goog-api-key': key, 'content-type': 'application/json' }, body: payload,
-    });
+    const hasFile = body.messages.some((m: any) => Array.isArray(m?.content) && m.content.some((b: any) => b?.type === 'document' || b?.type === 'image'));
+    const end = Date.now() + TOTAL_MS;
+    const models = [model, ...FALLBACK_MODELS.filter(m => m !== model)];
+    // status 504 = no answer in time; the last model may use all the time that is left
+    const call = async (m: string): Promise<{ status: number; json: any }> => {
+      const left = Math.max(1000, end - Date.now());
+      const ms = m === models[models.length - 1] ? left : Math.min(left, hasFile ? TRY_FILE_MS : TRY_MS);
+      try {
+        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`, {
+          method: 'POST', headers: { 'x-goog-api-key': key, 'content-type': 'application/json' }, body: payload, signal: AbortSignal.timeout(ms),
+        });
+        const text = await r.text();
+        try { return { status: r.status, json: JSON.parse(text) }; } catch { return { status: r.ok ? 502 : r.status, json: {} }; }
+      } catch (e) {
+        return (e as Error)?.name === 'TimeoutError'
+          ? { status: 504, json: { error: { message: 'Gemini did not answer in time.' } } }
+          : { status: 502, json: { error: { message: 'Gemini could not be reached.' } } };
+      }
+    };
     let res = await call(model);
-    if (res.status === 503) { await sleep(1200); res = await call(model); }   // busy: one retry
-    for (const next of FALLBACK_MODELS.filter(m => m !== model)) {         // still busy: the next Flash model
-      if (res.status !== 503) break;
+    if (res.status === 503) { await sleep(1200); res = await call(model); }   // busy: one retry (not after a timeout)
+    for (const next of models.slice(1)) {                                  // still busy / silent: the next Flash model
+      if (res.status !== 503 && res.status !== 504) break;
       model = next;
       res = await call(model);
     }
     upstreamStatus = res.status;
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) {
+    const json = res.json;
+    if (res.status !== 200) {
       const msg = String(json?.error?.message ?? `Gemini error ${res.status}`);
       const keyBad = /api key/i.test(msg) && res.status === 400;
       await db.rpc('ai_log_usage_v2', { p_prefix: who.prefix, p_emp_id: who.emp_id, p_as_owner: who.as_owner, p_feature: feature,

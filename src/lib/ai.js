@@ -26,8 +26,10 @@ function typedText(body) {
     .join('\n');
 }
 
+const WAIT_MS = 145000;   // the server gives up at 130 s, so its own answer normally comes first
 const post = (fn, body) => fetch(`${SUPABASE_URL}/functions/v1/${fn}`, {
   method: 'POST',
+  signal: AbortSignal.timeout(WAIT_MS),
   headers: {
     apikey: SUPABASE_PUBLIC_KEY,
     Authorization: `Bearer ${SUPABASE_PUBLIC_KEY}`,
@@ -35,6 +37,9 @@ const post = (fn, body) => fetch(`${SUPABASE_URL}/functions/v1/${fn}`, {
     'x-helix-session': getSessionToken() ?? '',
   },
   body: JSON.stringify(body),
+}).catch(e => {
+  if (e?.name === 'TimeoutError') throw new Error('The AI took too long to answer — please try again in a minute.', { cause: e });
+  throw e;
 });
 
 /**
