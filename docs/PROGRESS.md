@@ -23,7 +23,7 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 
 ## ▶ Current step
 
-**AI server function "ai" — Gemini for testing (PO "Go" 2026-11-12) — IN PROGRESS, Stage 3 (Stages 1 + 2 approved).** One Edge Function `ai` for every AI
+**AI server function "ai" — Gemini for testing (PO "Go" 2026-11-12) — DONE (all 3 stages approved, last 2026-12-21).** One Edge Function `ai` for every AI
 feature (AI email, Ask Helix + Auth checklist, Appeal AI wording, bulletin reading, payer suggestions, reports summary, Coding
 Assistant); keys only from Supabase secrets GEMINI_API_KEY / ANTHROPIC_API_KEY (never in chat / code / browser). The app keeps sending
 its Anthropic-style request + a feature name; the function translates to / from Gemini (system, text, PDF / images, tools, JSON
@@ -83,7 +83,7 @@ email it appears beside the AI button (checked in code only). The owner username
 Backup-model warning (PO choice): when Gemini answers with another model than the chosen one, the Coding Assistant shows an orange box
 "Answered by the backup AI model — check every code carefully" above the codes. Seen live: I50.33 from flash-lite, warning shown.
 
-**Stage 3 (clean-up) BUILT 2026-12-21 — waiting for PO approval.** Removed the Anthropic key box from
+**Stage 3 (clean-up) DONE — approved 2026-12-21.** Removed the Anthropic key box from
 Settings and the key line / button from Admin Centre (now "AI mode: Testing — set up by Helix Hub"); lib/ai.js no longer falls back to
 helix-ai and has no key functions; "No AI key is saved in Settings" → "AI isn’t set up yet — please contact your Helix Hub
 administrator."; "Generating with Claude…" → "Writing the email with AI…". helix-ai and the DB functions set_ai_key / clear_ai_key /
