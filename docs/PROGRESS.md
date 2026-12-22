@@ -23,9 +23,12 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 
 ## ▶ Current step
 
-**Remove the old import screens (PO "Go" 2026-12-21) — IN PROGRESS.** Smart Import replaced them and nothing opens them: PayerImport.jsx
+**Remove the old import screens (PO "Go" 2026-12-21) — DONE 2026-12-21.** Smart Import replaced them and nothing opens them: PayerImport.jsx
 (whole file), StepsImportModal (DenialAdminTools.jsx), DenialImportModal (DenialEditors.jsx), RefImportModal (RefCodeEditors.jsx) and
 the lib functions only they used. No database change; the old code stays in Git (last version: commit 2fd6851).
+About 960 lines removed (8 files). Lib functions Smart Import uses were kept. Checked in 3Gen (nothing imported or saved): Payer Directory,
+Denial Navigator (codes + Manage steps) and Code lookup all open Smart Import; the Add code windows open. Lint 51 (all older), build OK,
+npm test 7/7.
 
 **Rename "Master copy" → "Master Library" (PO "Go" 2026-12-21) — DONE 2026-12-21.** Wording only, no database change: OwnerMasterLibrary.jsx
 (opens the workspace under the new name), OwnerTabs.jsx + auditLabels.js (log labels), owner.js + OwnerMasterPush.jsx (messages).

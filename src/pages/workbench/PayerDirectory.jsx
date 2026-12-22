@@ -3,7 +3,7 @@ import { S, db } from '../../lib/supabase';
 import { needsRecheck, PAYER_DETAIL_TABLES } from '../../lib/payers';
 import { hasAccess } from '../../lib/access';
 
-// Smart Import (2026-11-10) replaces the old PayerImport screen (file kept); loaded only when an editor opens it
+// Smart Import (2026-11-10) is the import screen; loaded only when an editor opens it
 const SmartImport = lazy(() => import('../../components/shared/SmartImport'));
 import PayerSearch from '../../components/shared/PayerSearch';
 import PayerCard from './PayerCard';

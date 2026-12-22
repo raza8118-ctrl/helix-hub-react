@@ -1,7 +1,5 @@
 // Denial steps Excel template / import / export (roadmap 4.3). Runs in the browser; no PHI belongs in these sheets.
 // Import never deletes and blank cells never erase: "skip" leaves existing entries alone, "replace" updates them.
-import { S, db } from './supabase';
-import { logAudit } from './audit';
 import { CODE_TYPES, normCode, typeOf } from './denials';
 import { layerEntry } from './denialSteps';
 import { matchPayer } from './payers';
@@ -28,23 +26,6 @@ export async function downloadStepsTemplate() {
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([example]), 'Denial steps');
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(STEP_COLUMNS.map(c => ({ Column: c.header, 'How to fill it': c.hint ?? '' }))), 'How to');
   XLSX.writeFile(wb, 'denial-steps-template.xlsx');
-}
-
-/** Reads the first sheet; headers matched by the template names (any letter case). Returns { rows } or { error }. */
-export async function readStepsFile(file) {
-  const XLSX = await import('xlsx');
-  const wb = XLSX.read(await file.arrayBuffer());
-  const json = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
-  if (!json.length) return { error: 'The file is empty.' };
-  const headers = Object.keys(json[0]);
-  const col = Object.fromEntries(STEP_COLUMNS.map(c => [c.key, headers.find(h => lower(h) === lower(c.header))]));
-  if (!col.code || !col.layer || !col.steps) return { error: 'The file needs at least the “Code”, “Layer” and “Steps” columns (use the template).' };
-  return {
-    rows: json.map((r, i) => ({
-      line: i + 2,
-      ...Object.fromEntries(STEP_COLUMNS.map(c => [c.key, col[c.key] ? r[col[c.key]] : ''])),
-    })),
-  };
 }
 
 const typeFrom = v => {
@@ -100,27 +81,6 @@ export function compareStepsImport(rows, { codes, steps, clients, payers, sops }
     else skipped++;
   }
   return { add, update, skipped, errors };
-}
-
-/** Saves an import. New entries start unverified; updates change steps and only the non-blank optional cells. */
-export async function applyStepsImport(diff, user) {
-  let added = 0, updated = 0;
-  if (diff.add.length) {
-    const rows = await S.set('denial_steps', diff.add.map(v => ({
-      code_id: v.codeId, scope: v.scope, client_id: v.scope === 'client' ? v.targetId : null,
-      payer_id: v.scope === 'payer' ? v.targetId : null, steps: v.steps, sop_id: v.sopId ?? null, notes: v.notes ?? null,
-      active: true, created_by: user.emp_id, updated_by: user.emp_id,
-    })));
-    added = rows?.length ?? 0;
-  }
-  for (const { existing, values } of diff.update) {
-    const patch = { steps: values.steps, updated_by: user.emp_id, updated_at: new Date().toISOString() };
-    if (values.sopId !== undefined) patch.sop_id = values.sopId;
-    if (values.notes !== undefined) patch.notes = values.notes;
-    if (await S.update('denial_steps', patch, { id: existing.id })) updated++;
-  }
-  logAudit({ actor: user, action: 'denial_steps_import', entityType: 'denial_step', details: { added, updated, skipped: diff.skipped, errors: diff.errors.length } });
-  return { added, updated };
 }
 
 /** All active steps as an Excel file in the template layout (re-importable). */
@@ -215,34 +175,4 @@ export function planDenialGuides(guides, { codes, steps }) {
     }
   }
   return out;
-}
-
-/** Saves the plan: new codes, empty reasons filled, new Common 3Gen steps (unverified). Nothing is deleted or replaced. */
-export async function applyDenialGuides(staleplan, user) {
-  const stamp = { created_by: user.emp_id, updated_by: user.emp_id };
-  // Fresh from the database, so a screen opened before an earlier import can't add a code or Common steps twice
-  const { data: freshCodes } = await db('denial_codes').select('*');
-  const { data: freshSteps } = await db('denial_steps').select('*');
-  const plan = planDenialGuides(staleplan.guides, { codes: freshCodes ?? [], steps: freshSteps ?? [] });
-  const codeIds = new Map();
-  let addedCodes = 0;
-  if (plan.newCodes.length) {
-    const rows = await S.set('denial_codes', plan.newCodes.map(c => ({
-      code_type: 'carc', code: c.code, plain_reason: c.reason, source: 'Helix Denial Guides', notes: 'Added from the Helix Denial Guides file', active: true, ...stamp,
-    })));
-    (rows ?? []).forEach(r => codeIds.set(normCode(r.code), r.id));
-    addedCodes = rows?.length ?? 0;
-  }
-  let reasons = 0;
-  for (const f of plan.fillReasons) {
-    if (await S.update('denial_codes', { plain_reason: f.reason, updated_by: user.emp_id, updated_at: new Date().toISOString() }, { id: f.codeId })) reasons++;
-  }
-  const { data: all } = await db('denial_codes').select('id,code,code_type').eq('code_type', 'carc');
-  (all ?? []).forEach(c => { if (!codeIds.has(normCode(c.code))) codeIds.set(normCode(c.code), c.id); });
-  const rows = plan.add.map(a => ({ code_id: codeIds.get(normCode(a.code)), scope: 'common', client_id: null, payer_id: null, steps: a.steps, notes: a.notes, active: true, ...stamp }))
-    .filter(r => r.code_id);
-  const saved = rows.length ? await S.set('denial_steps', rows) : [];
-  const result = { codes: addedCodes, reasons, steps: saved?.length ?? 0, skipped: plan.skipped.length };
-  logAudit({ actor: user, action: 'denial_guides_import', entityType: 'denial_step', details: result });
-  return result;
 }

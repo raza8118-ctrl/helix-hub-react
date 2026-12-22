@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { typeOf } from '../../lib/denials';
 import { scopeOf, stepsNeedRecheck, verifySteps, setStepsActive, planCopy, applyCopy } from '../../lib/denialSteps';
-import { readStepsFile, compareStepsImport, applyStepsImport, downloadStepsTemplate, readDenialGuides, planDenialGuides, applyDenialGuides } from '../../lib/denialStepsImport';
 import DenialStepsModal from './DenialStepsModal';
 import SopText from './SopText';
 import PayerSearch from '../../components/shared/PayerSearch';
-import { Modal, Card, Field, Check, FormActions, Button, Badge, Notice, Toolbar, EmptyState } from '../../components/ui';
+import { Modal, Card, Field, FormActions, Button, Badge, Toolbar, EmptyState } from '../../components/ui';
 import { confirmDialog, alertDialog } from '../../components/shared/Dialog';
 
 const fmtDate = iso => iso ? new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '';
@@ -147,125 +146,6 @@ export function CopyStepsModal({ codeIds, steps, ctx, user, onClose, onSaved }) 
         <FormActions>
           <Button onClick={onClose}>Cancel</Button>
           <Button variant="primary" onClick={copy} disabled={busy || !plan?.copy.length}>{busy ? 'Copying…' : 'Copy'}</Button>
-        </FormActions>
-      </div>
-    </Modal>
-  );
-}
-
-/** Bulk import of steps from the Excel template, with a preview (4.3). */
-export function StepsImportModal({ codes, steps, ctx, user, onClose, onSaved }) {
-  const [read, setRead] = useState(null);         // { rows } | { guides } (Helix Denial Guides file) | { error }
-  const [mode, setMode] = useState('skip');
-  const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(null);
-  const diff = read?.rows ? compareStepsImport(read.rows, { codes, steps, ...ctx }, mode) : null;
-  // Denial Guides file (PO request 2026-11-04): Common 3Gen steps only, missing codes added, existing steps kept
-  const guidePlan = read?.guides ? planDenialGuides(read.guides, { codes, steps }) : null;
-
-  async function pick(f) {
-    setRead(null);
-    if (!f) return;
-    setBusy(true);
-    try { setRead((await readDenialGuides(f)) ?? await readStepsFile(f)); } catch { setRead({ error: 'This file couldn’t be read. Please use the .xlsx template.' }); }
-    setBusy(false);
-  }
-  async function saveGuides() {
-    if (!await confirmDialog({
-      title: 'Import the Denial Guides?',
-      message: `${guidePlan.add.length} code${guidePlan.add.length === 1 ? '' : 's'} get Common 3Gen steps${guidePlan.newCodes.length ? ` (${guidePlan.newCodes.length} new code${guidePlan.newCodes.length === 1 ? '' : 's'} added to the library)` : ''}. ${guidePlan.skipped.length} skipped. Nothing existing is changed or deleted.`,
-      confirmText: 'Import',
-    })) return;
-    setBusy(true);
-    const r = await applyDenialGuides(guidePlan, user);
-    setDone({ guides: r });
-    setBusy(false);
-  }
-  async function save() {
-    if (!await confirmDialog({
-      title: 'Import these steps?',
-      message: `${diff.add.length} new${mode === 'replace' ? `, ${diff.update.length} replaced` : ''}. Rows with errors are left out. Nothing is deleted.`,
-      confirmText: 'Import',
-    })) return;
-    setBusy(true);
-    setDone(await applyStepsImport(diff, user));
-    setBusy(false);
-  }
-
-  return (
-    <Modal title="Import denial steps from Excel" onClose={done ? onSaved : onClose} wide>
-      <div className="ui-stack">
-        {!done && (
-          <>
-            <div className="ui-row" style={{ justifyContent: 'space-between' }}>
-              <span className="ui-muted" style={{ flex: '1 1 260px' }}>
-                One row per code and layer. Codes must already be in the Denial library; clients and payers must exist.
-              </span>
-              <Button size="sm" onClick={downloadStepsTemplate}>⬇ Download template</Button>
-            </div>
-            <Field style={{ marginBottom: 0 }}>
-              <input type="file" accept=".xlsx,.xls,.csv" onChange={e => pick(e.target.files?.[0] ?? null)} aria-label="Steps file" />
-            </Field>
-            {!guidePlan && (
-              <div>
-                <Check type="radio" checked={mode === 'skip'} onChange={() => setMode('skip')}>Skip codes that already have steps</Check>
-                <Check type="radio" checked={mode === 'replace'} onChange={() => setMode('replace')}>Replace existing steps</Check>
-              </div>
-            )}
-            {busy && <EmptyState compact title="Working…" />}
-            {read?.error && <Notice tone="bad">{read.error}</Notice>}
-            {guidePlan && (
-              <Card variant="soft">
-                <div className="ui-small" style={{ marginBottom: 6 }}>
-                  <strong>Helix Denial Guides file</strong> — loaded as the <strong>Common 3Gen steps</strong> layer (not client SOPs).
-                  Codes that already have Common 3Gen steps are skipped; existing descriptions are kept.
-                </div>
-                <div className="ui-row" style={{ gap: 6 }}>
-                  <Badge tone="good">{guidePlan.add.length} codes get steps</Badge>
-                  {guidePlan.newCodes.length > 0 && <Badge tone="info">{guidePlan.newCodes.length} new codes added to the library</Badge>}
-                  {guidePlan.fillReasons.length > 0 && <Badge>{guidePlan.fillReasons.length} empty descriptions filled</Badge>}
-                  {guidePlan.skipped.length > 0 && <Badge>{guidePlan.skipped.length} skipped</Badge>}
-                  {guidePlan.errors.length > 0 && <Badge tone="bad">{guidePlan.errors.length} with errors</Badge>}
-                </div>
-                <div className="ui-small ui-muted" style={{ marginTop: 6 }}>
-                  Codes: {guidePlan.add.map(a => a.code).join(', ') || '—'}
-                  {guidePlan.skipped.length > 0 && <> · Skipped: {guidePlan.skipped.map(x => `${x.code} (${x.why})`).join(', ')}</>}
-                </div>
-                {guidePlan.errors.map(e => <div key={e.line} className="ui-small ui-text-bad" style={{ marginTop: 4 }}>Row {e.line}: {e.message}</div>)}
-              </Card>
-            )}
-            {diff && (
-              <Card variant="soft">
-                <div className="ui-row" style={{ gap: 6 }}>
-                  <Badge tone="good">{diff.add.length} new</Badge>
-                  {mode === 'replace' && <Badge tone="info">{diff.update.length} will be replaced</Badge>}
-                  {diff.skipped > 0 && <Badge>{diff.skipped} skipped (already have steps)</Badge>}
-                  {diff.errors.length > 0 && <Badge tone="bad">{diff.errors.length} with errors</Badge>}
-                </div>
-                {diff.errors.slice(0, 15).map(e => (
-                  <div key={e.line} className="ui-small ui-text-bad" style={{ marginTop: 4 }}>Row {e.line}: {e.message}</div>
-                ))}
-                {diff.errors.length > 15 && <div className="ui-muted">…and {diff.errors.length - 15} more.</div>}
-              </Card>
-            )}
-          </>
-        )}
-        {done && !done.guides && <Notice tone="good">✓ Imported: {done.added} new, {done.updated} replaced. New entries start as “not verified”.</Notice>}
-        {done?.guides && (
-          <Notice tone="good">✓ Denial Guides imported: {done.guides.steps} codes got Common 3Gen steps, {done.guides.codes} new codes added, {done.guides.reasons} empty descriptions filled, {done.guides.skipped} skipped. New steps start as “not verified”.</Notice>
-        )}
-        <FormActions>
-          {done
-            ? <Button variant="primary" onClick={onSaved}>Done</Button>
-            : (
-              <>
-                <Button onClick={onClose}>Cancel</Button>
-                {guidePlan
-                  ? <Button variant="primary" onClick={saveGuides} disabled={busy || guidePlan.add.length + guidePlan.newCodes.length + guidePlan.fillReasons.length === 0}>Import</Button>
-                  : <Button variant="primary" onClick={save}
-                      disabled={busy || !diff || (diff.add.length + (mode === 'replace' ? diff.update.length : 0) === 0)}>Import</Button>}
-              </>
-            )}
         </FormActions>
       </div>
     </Modal>

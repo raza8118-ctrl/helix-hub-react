@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import {
-  CODE_TYPES, CATEGORIES, typeOf, saveCode, readImportFile, compareImport, applyImport,
+  CODE_TYPES, CATEGORIES, typeOf, saveCode,
   missingStarterCodes, addStarterCodes,
 } from '../../lib/denials';
-import { confirmDialog } from '../../components/shared/Dialog';
-import { Modal, Card, Field, Check, FormActions, Button, Badge, Notice, EmptyState } from '../../components/ui';
+import { Modal, Card, Field, Check, FormActions, Button, Notice } from '../../components/ui';
 
 /** Add / edit one denial code (roadmap 4.1). */
 export function DenialCodeModal({ codes, row, presetCode, user, onClose, onSaved }) {
@@ -74,102 +73,6 @@ export function DenialCodeModal({ codes, row, presetCode, user, onClose, onSaved
         <FormActions>
           <Button onClick={onClose}>Cancel</Button>
           <Button variant="primary" onClick={save} disabled={saving}>{saving ? 'Saving…' : row ? 'Save Changes' : 'Add'}</Button>
-        </FormActions>
-      </div>
-    </Modal>
-  );
-}
-
-/** Import an official X12 list from Excel / CSV with a preview (roadmap 4.1). Never touches plain-English reasons. */
-export function DenialImportModal({ codes, user, onClose, onSaved }) {
-  const [file, setFile] = useState(null);
-  const [read, setRead] = useState(null);           // { rows, hasType } or { error }
-  const [defaultType, setDefaultType] = useState('carc');
-  const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(null);
-
-  async function pick(f) {
-    setFile(f);
-    setRead(null);
-    setDone(null);
-    if (!f) return;
-    setBusy(true);
-    try {
-      setRead(await readImportFile(f));
-    } catch {
-      setRead({ error: 'This file couldn’t be read. Please save it as .xlsx or .csv.' });
-    }
-    setBusy(false);
-  }
-
-  const diff = read?.rows ? compareImport(codes, read.rows, read.hasType ? null : defaultType) : null;
-
-  async function save() {
-    const total = diff.added.length + diff.changed.length;
-    if (!await confirmDialog({
-      title: 'Import these codes?',
-      message: `${diff.added.length} new and ${diff.changed.length} updated (official wording / retired dates only). Plain-English reasons are not changed.`,
-      confirmText: `Import ${total}`,
-    })) return;
-    setBusy(true);
-    const result = await applyImport(diff, user);
-    setBusy(false);
-    setDone(result);
-  }
-
-  return (
-    <Modal title="Import official code list" onClose={done ? onSaved : onClose} wide>
-      <div className="ui-stack">
-        <p className="ui-muted" style={{ margin: 0 }}>
-          Download the official CARC or RARC list from <b>x12.org</b> (Codes → Claim Adjustment Reason Codes / Remittance
-          Advice Remark Codes), save it as Excel or CSV with a <b>Code</b> and a <b>Description</b> column, and pick it here.
-          Only the official wording and retired dates are updated — your plain-English reasons are never changed.
-        </p>
-        {!done && (
-          <>
-            <Field style={{ marginBottom: 0 }}>
-              <input type="file" accept=".xlsx,.xls,.csv" onChange={e => pick(e.target.files?.[0] ?? null)} aria-label="Code list file" />
-            </Field>
-            {busy && <EmptyState compact title="Working…" />}
-            {read?.error && <Notice tone="bad">{read.error}</Notice>}
-            {read?.rows && !read.hasType && (
-              <Field label="What list is this?" style={{ marginBottom: 0, maxWidth: 360 }}>
-                <select value={defaultType} onChange={e => setDefaultType(e.target.value)}>
-                  {CODE_TYPES.map(t => <option key={t.value} value={t.value}>{t.label} — {t.long}</option>)}
-                </select>
-              </Field>
-            )}
-            {diff && (
-              <Card variant="soft">
-                <div className="bold">{file?.name}: {read.rows.length} rows</div>
-                <div className="ui-row" style={{ gap: 6, marginTop: 6 }}>
-                  <Badge tone="good">{diff.added.length} new</Badge>
-                  <Badge tone="info">{diff.changed.length} changed</Badge>
-                  <Badge>{diff.same} unchanged</Badge>
-                  {diff.skipped > 0 && <Badge tone="warn">{diff.skipped} skipped (repeated / no type)</Badge>}
-                </div>
-                {[...diff.added.slice(0, 5).map(r => ({ r, k: 'New' })), ...diff.changed.slice(0, 5).map(c => ({ r: c.row, k: 'Changed' }))].map(({ r, k }) => (
-                  <div key={`${k}-${r.code_type}-${r.code}`} className="ui-small" style={{ marginTop: 6 }}>
-                    <b>{k}</b> · {typeOf(r.code_type).label} {r.code}: <span className="ui-text-muted">{(r.official_text ?? '').slice(0, 120)}</span>
-                  </div>
-                ))}
-              </Card>
-            )}
-          </>
-        )}
-        {done && (
-          <Notice tone="good">✓ Imported: {done.added} new, {done.updated} updated.</Notice>
-        )}
-        <FormActions>
-          {done
-            ? <Button variant="primary" onClick={onSaved}>Done</Button>
-            : (
-              <>
-                <Button onClick={onClose}>Cancel</Button>
-                <Button variant="primary" onClick={save}
-                  disabled={busy || !diff || (diff.added.length + diff.changed.length === 0)}>Import</Button>
-              </>
-            )}
         </FormActions>
       </div>
     </Modal>
