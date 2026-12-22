@@ -83,11 +83,12 @@ email it appears beside the AI button (checked in code only). The owner username
 Backup-model warning (PO choice): when Gemini answers with another model than the chosen one, the Coding Assistant shows an orange box
 "Answered by the backup AI model — check every code carefully" above the codes. Seen live: I50.33 from flash-lite, warning shown.
 
-**Stage 3 (clean-up) BUILT 2026-12-21 — stored keys NOT cleared yet (PO must confirm; permanent).** Removed the Anthropic key box from
+**Stage 3 (clean-up) BUILT 2026-12-21 — waiting for PO approval.** Removed the Anthropic key box from
 Settings and the key line / button from Admin Centre (now "AI mode: Testing — set up by Helix Hub"); lib/ai.js no longer falls back to
 helix-ai and has no key functions; "No AI key is saved in Settings" → "AI isn’t set up yet — please contact your Helix Hub
 administrator."; "Generating with Claude…" → "Writing the email with AI…". helix-ai and the DB functions set_ai_key / clear_ai_key /
-ai_key_status stay in place, unused. Still stored: one 3Gen key (saved 2026-11-01) in rcm.helix_ai_keys. Checked in 3Gen: Settings,
+ai_key_status stay in place, unused. The one stored 3Gen key (saved 2026-11-01) was deleted from
+rcm.helix_ai_keys on 2026-12-21 after the PO confirmed ("Yes, delete it"). Checked in 3Gen: Settings,
 Admin Centre, Coding Assistant. Lint 51 (all older), build OK, npm test 7/7.
 
 **Coding Assistant Phase A (PO "Go" 2026-11-11) — DONE (all 3 stages approved 2026-11-11; AI suggestions still to verify once the AI account has credit).** (Company Data Stage 4 below still waits for the PO's own
