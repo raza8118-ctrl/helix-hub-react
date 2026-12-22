@@ -23,7 +23,7 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 
 ## ▶ Current step
 
-**Rename "Master copy" → "Master Library" (PO "Go" 2026-12-21) — IN PROGRESS.** Wording only, no database change: OwnerMasterLibrary.jsx
+**Rename "Master copy" → "Master Library" (PO "Go" 2026-12-21) — DONE 2026-12-21.** Wording only, no database change: OwnerMasterLibrary.jsx
 (opens the workspace under the new name), OwnerTabs.jsx + auditLabels.js (log labels), owner.js + OwnerMasterPush.jsx (messages).
 Left as is: companies.name in the database, the SOP version note written by the push function, the unused OwnerMasterCopy.jsx.
 

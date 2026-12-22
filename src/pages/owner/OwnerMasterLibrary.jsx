@@ -43,7 +43,7 @@ export default function OwnerMasterLibrary({ owner, onOpen }) {
     return () => { alive = false; };
   }, [load]);
 
-  const master = st && { name: st.name, code: st.code, prefix: st.prefix, is_master: true };
+  const master = st && { name: 'Master Library', code: st.code, prefix: st.prefix, is_master: true };
   const openArea = (a, record) => { if (record) setRecord(a.tab, record); onOpen(master, { startTab: a.tab }); };
 
   async function doExport(a) {
@@ -65,7 +65,7 @@ export default function OwnerMasterLibrary({ owner, onOpen }) {
   }
 
   if (st === undefined) return <div className="card fg-card"><div className="loading-row"><div className="spinner" /> Loading the Master Library…</div></div>;
-  if (st === null) return <div className="card fg-card"><p className="text-sm" style={{ margin: 0 }}>The Master Library needs the master copy (migration 47) first.</p></div>;
+  if (st === null) return <div className="card fg-card"><p className="text-sm" style={{ margin: 0 }}>The Master Library needs its database update (migration 47) first.</p></div>;
 
   return (
     <>

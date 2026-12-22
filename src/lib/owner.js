@@ -54,7 +54,7 @@ export async function exportMasterArea(area) {
   const tables = LIBRARY_TABLES[area];
   if (!tables) return { error: 'Unknown area' };
   const master = await supabase.from('companies').select('prefix').eq('is_master', true).maybeSingle();
-  if (master.error || !master.data) return { error: 'The master copy is not set up.' };
+  if (master.error || !master.data) return { error: 'The Master Library is not set up.' };
   const XLSX = await import('xlsx');
   const wb = XLSX.utils.book_new();
   for (const t of tables) {

@@ -25,13 +25,13 @@ const KINDS = [
   ['kept_own', 'Kept: company’s own', 'badge-yellow'], ['kept_changed', 'Kept: changed here', 'badge-yellow'],
   ['skipped_parent', 'Skipped: payer is company’s own', 'badge-gray'], ['conflict', 'Could not apply', 'badge-red'],
 ];
-const ERR = { no_master: 'The master copy is not set up.', no_company: 'That company was not found.', bad_sections: 'Pick at least one section.', NOT_SET_UP: 'Push needs the database update (migration 48) first.' };
+const ERR = { no_master: 'The Master Library is not set up.', no_company: 'That company was not found.', bad_sections: 'Pick at least one section.', NOT_SET_UP: 'Push needs the database update (migration 48) first.' };
 const total = (res, kind) => Object.values(res ?? {}).reduce((t, e) => t + (e[kind] ?? 0), 0);
 const fmt = iso => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 function Result({ res }) {
   const tables = ORDER.filter(t => res?.[t]);
-  if (!tables.length) return <p className="text-sm text-muted" style={{ margin: 0 }}>Nothing in the master copy for these sections.</p>;
+  if (!tables.length) return <p className="text-sm text-muted" style={{ margin: 0 }}>Nothing in the Master Library for these sections.</p>;
   return (
     <div className="table-wrap">
       <table className="omp-table">
