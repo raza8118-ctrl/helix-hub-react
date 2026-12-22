@@ -79,7 +79,7 @@ export default function PayerUpdates({ user }) {
         tone: 'success',
       });
     } catch (e) {
-      alertDialog({ title: 'Could not suggest directory changes', message: e.message === 'NO_KEY' ? 'No AI key is saved in Settings.' : e.message, tone: 'warning' });
+      alertDialog({ title: 'Could not suggest directory changes', message: e.message === 'NO_KEY' ? 'AI isn’t set up yet — please contact your Helix Hub administrator.' : e.message, tone: 'warning' });
     }
     setSuggesting(null);
   }

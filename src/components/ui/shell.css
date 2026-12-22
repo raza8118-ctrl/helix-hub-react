@@ -1112,4 +1112,5 @@ body[class*="theme-"] .btn-link { color: var(--accent); }
 .oai-grid fieldset { border: 0; padding: 0; margin: 0; }
 .oai-ok { background: color-mix(in srgb, #16a34a 12%, var(--surface)); border-left: 3px solid #16a34a; border-radius: 8px; padding: 8px 12px; font-size: 13px; }
 /* Testing-AI banner on every AI feature */
+.ca-backup { background: #ffedd5; color: #7c2d12; border: 1px solid #ea580c; border-radius: 8px; padding: 10px 12px; margin: 0 0 10px; font-size: 13.5px; }
 .ai-test-banner { background: #fef3c7; color: #78350f; border: 1px solid #f59e0b; border-radius: 8px; padding: 8px 12px; margin: 0 0 10px; font-size: 13px; font-weight: 600; }

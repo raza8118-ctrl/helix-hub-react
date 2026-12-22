@@ -1,7 +1,7 @@
 // AI wording for appeal letters (roadmap 5.3). PHI rule (CLAUDE.md rule 6): only the template — which holds
 // placeholders, never real values — and non-identifying facts are sent. Identifiers (names, DOB, member ID, claim /
 // auth numbers, every date) never leave this computer; real values are filled in locally afterwards.
-// Calls the Claude API from the browser with the company's AI key (same approach as callAI in helpers.js).
+// Calls the AI through the "ai" server function (lib/ai.js); the key stays on the server.
 import { assertAiAllowed } from './companyFeatures';
 import { aiFetch } from './ai';
 import { logAudit } from './audit';
@@ -127,13 +127,13 @@ export function validateAILetter(templateBody, letter) {
 
 /**
  * Asks Claude to reword the template. Returns { letter, notes } or throws Error with a plain-English message
- * (NO_KEY when no AI key is saved in Settings). Only req (placeholders + non-identifier facts) is sent.
+ * (NO_KEY when AI is not set up on the server). Only req (placeholders + non-identifier facts) is sent.
  */
 export async function improveWording(req, style, user) {
   assertAiAllowed();   // Owner Console: AI can be switched off per company
   let ok = false;
   try {
-    // Stage 4: through the helix-ai server function — the key stays on the server (NO_KEY thrown when none is saved)
+    // Stage 4: through the "ai" server function — the key stays on the server (NO_KEY thrown when none is saved)
     const res = await aiFetch({
       model: MODEL,
       max_tokens: 16000,
@@ -144,7 +144,7 @@ export async function improveWording(req, style, user) {
     }, { feature: 'appeal_wording' });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      throw new Error(res.status === 401 ? 'The AI key in Settings was rejected — an admin needs to update it.'
+      throw new Error(res.status === 401 ? 'The AI key on the server was rejected — please contact your Helix Hub administrator.'
         : res.status === 429 ? 'The AI service is busy — please try again in a minute.'
         : err.error?.message ?? `AI request failed (${res.status}).`);
     }

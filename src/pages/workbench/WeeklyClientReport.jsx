@@ -44,7 +44,7 @@ export default function WeeklyClientReport({ ctx, user }) {
 
   async function writeSummary() {
     setAiBusy(true); setAiError('');
-    try { setSummary(await aiWeeklySummary(s, client.name, user)); } catch (e) { setAiError(e.message === 'NO_KEY' ? 'No AI key is saved in Settings.' : e.message); }
+    try { setSummary(await aiWeeklySummary(s, client.name, user)); } catch (e) { setAiError(e.message === 'NO_KEY' ? 'AI isn’t set up yet — please contact your Helix Hub administrator.' : e.message); }
     setAiBusy(false);
   }
   function print() {

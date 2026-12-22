@@ -23,7 +23,7 @@ export const FEATURES = [
   { group: 'Pages', key: 'page_team',          label: 'Team management',        defaultRoles: ADMINS,
     warning: 'Can add users, change roles and reset passwords for the whole company' },
   { group: 'Pages', key: 'page_settings',      label: 'Settings',               defaultRoles: ADMINS,
-    warning: 'Can change productivity targets, shift timing and the AI key' },
+    warning: 'Can change productivity targets and shift timing' },
   { group: 'Tools', key: 'masters_edit', label: 'Edit Clients & Payers', defaultRoles: ADMINS },
   { group: 'Tools', key: 'audit_view',   label: 'View Audit Log',        defaultRoles: ADMINS },
   // Viewing the Payer Directory is open to every signed-in user; editing is gated

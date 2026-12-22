@@ -201,13 +201,13 @@ export async function aiWeeklySummary(s, clientName, user) {
   let ok = false;
   try {
     const numbers = { ...s, payerChanges: (s.payerChanges ?? []).map(c => ({ payer: c.payer, effective: c.effective, change: c.change })) };
-    // Stage 4: through the helix-ai server function — the key stays on the server (NO_KEY thrown when none is saved)
+    // Stage 4: through the "ai" server function — the key stays on the server (NO_KEY thrown when none is saved)
     const res = await aiFetch({
         model: AI_MODEL, max_tokens: 4000, output_config: { effort: 'low' }, fallbacks: 'default',
         system: 'You write the opening paragraph of a weekly status email from a medical billing company to its client (a home health / hospice agency). Use only the numbers given. 3–4 plain sentences, friendly and factual; mention what needs the client’s attention (questions waiting on them, ADRs due). No headings, no bullet points, no greetings or sign-off.',
         messages: [{ role: 'user', content: `Client: ${clientName}\nWeek numbers (JSON):\n${JSON.stringify(numbers)}` }],
     }, { feature: 'reports_summary' });
-    if (!res.ok) throw new Error(res.status === 401 ? 'The AI key in Settings was rejected.' : res.status === 429 ? 'The AI service is busy — try again in a minute.' : `AI request failed (${res.status}).`);
+    if (!res.ok) throw new Error(res.status === 401 ? 'The AI key on the server was rejected — please contact your Helix Hub administrator.' : res.status === 429 ? 'The AI service is busy — try again in a minute.' : `AI request failed (${res.status}).`);
     const json = await res.json();
     if (json.stop_reason === 'refusal') throw new Error('The AI declined to write the summary.');
     const text = (json.content ?? []).filter(b => b.type === 'text').map(b => b.text).join('\n').trim();

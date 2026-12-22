@@ -1,9 +1,9 @@
 // Coding Assistant – Phase A (PO 2026-11-11). The coder pastes diagnosis statements ONLY. A browser check blocks anything
-// that looks like a patient identifier before a single character is sent. The AI (through helix-ai — the key stays on the
+// that looks like a patient identifier before a single character is sent. The AI (through the "ai" function — the key stays on the
 // server, nothing is stored there) only suggests ICD-10-CM codes; the rules step (codingRules.js, no AI) checks them
 // against the Master Library. The pasted text is never stored or logged anywhere — usage counts only.
 import { assertAiAllowed } from './companyFeatures';
-import { aiFetch, AI_MODEL } from './ai';
+import { aiConfig, aiFetch, AI_MODEL } from './ai';
 import { logAudit } from './audit';
 import { db } from './supabase';
 
@@ -13,7 +13,7 @@ import { findIdentifiers } from './phiCheck';
 
 export const MAX_TEXT = 4000;
 
-// ── 2. AI suggestions (text only, through helix-ai) ─────────────────────────────────────
+// ── 2. AI suggestions (text only, through the "ai" function) ─────────────────────────────────────
 const SYSTEM = `You are an expert ICD-10-CM coder for a US home health and hospice revenue-cycle company.
 The user gives diagnosis statements only (no patient details). Suggest the ICD-10-CM codes (FY2027 code set) that the
 statements support — nothing that is not supported by the text, no procedure codes.
@@ -46,7 +46,8 @@ export const cleanCode = v => String(v ?? '').trim().toUpperCase().replace(/[\s.
 
 /**
  * Sends the (already checked) statements and returns [{ code, reason, phrase, role }] — codes without the dot, only valid
- * shapes, one primary. Throws Error with a plain-English message. Only counts are logged (never the text or the codes).
+ * shapes, one primary. The list also carries .backupModel = the model name when a weaker backup model answered instead
+ * of the chosen one (Gemini busy), else null — the page warns the coder. Throws Error with a plain-English message. Only counts are logged (never the text or the codes).
  */
 export async function suggestCodes(text, user) {
   const found = findIdentifiers(text);
@@ -65,7 +66,7 @@ export async function suggestCodes(text, user) {
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
       const msg = String(body?.error?.message ?? body?.message ?? '');   // the AI service's own wording (never contains our text)
-      throw new Error(res.status === 401 ? 'The AI key in Settings was rejected — an admin needs to update it.'
+      throw new Error(res.status === 401 ? 'The AI key on the server was rejected — please contact your Helix Hub administrator.'
         : res.status === 429 ? 'The AI service is busy — please try again in a minute.'
         : /credit balance/i.test(msg) ? 'The company’s AI account is out of credit — an admin needs to top it up (Anthropic → Plans & Billing).'
         : `The AI request failed (${res.status})${msg ? `: ${msg}` : ''}. Please try again.`);
@@ -85,10 +86,12 @@ export async function suggestCodes(text, user) {
     const p = Math.max(0, codes.findIndex(c => c.role === 'primary'));
     codes.forEach((c, i) => { c.role = i === p ? 'primary' : 'secondary'; });
     if (codes.length) codes.unshift(...codes.splice(p, 1));
+    const chosen = await aiConfig();
+    codes.backupModel = chosen.provider === 'gemini' && json.model && json.model !== chosen.model ? json.model : null;
     ok = true; count = codes.length;
     return codes;
   } catch (e) {
-    if (e.message === 'NO_KEY') throw new Error('No AI key is saved for this company — an admin adds it in Settings.', { cause: e });
+    if (e.message === 'NO_KEY') throw new Error('AI isn’t set up yet — please contact your Helix Hub administrator.', { cause: e });
     throw e;
   } finally {
     logAudit({ actor: user, action: 'coding_assistant_ai', entityType: 'coding_assistant', details: { ok, codes: count } });

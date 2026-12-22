@@ -28,6 +28,7 @@ export default function CodingAssistant({ user }) {
   const [ai, setAi] = useState([]);              // the AI's codes (for the save in Stage 2)
   const [addCode, setAddCode] = useState('');
   const [saved, setSaved] = useState('');
+  const [backup, setBackup] = useState(null);   // name of the backup AI model that answered (warn the coder), or null
   const [saving, setSaving] = useState(false);
   const [fy, setFy] = useState(null);
   const [statsKey, setStatsKey] = useState(0);
@@ -36,7 +37,7 @@ export default function CodingAssistant({ user }) {
 
   // forget everything when signing out / switching company
   useEffect(() => {
-    const wipe = () => { setText(''); setItems([]); setChecked(null); setAi([]); };
+    const wipe = () => { setText(''); setItems([]); setChecked(null); setAi([]); setBackup(null); };
     window.addEventListener('helix:signed-out', wipe);
     return () => window.removeEventListener('helix:signed-out', wipe);
   }, []);
@@ -57,9 +58,11 @@ export default function CodingAssistant({ user }) {
     setFound(f);
     if (f.length) return;
     if (!ack) { setErr('Tick “No patient identifiers in this text” first.'); return; }
+    setBackup(null);
     setBusy('Asking the AI for codes…');
     try {
       const codes = await suggestCodes(text, user);
+      if (codes.length) setBackup(codes.backupModel);
       if (!codes.length) { setErr('The AI found no codes in these statements — code them by hand below.'); setItems([]); setAi([]); }
       else { setAi(codes.map(c => c.code)); setItems(codes.map(c => ({ ...c, source: 'ai' }))); }
     } catch (e) { setErr(e.message); }
@@ -90,14 +93,14 @@ export default function CodingAssistant({ user }) {
     const r = await saveCodingResult({ user, rows, ai, fy });
     setSaving(false);
     if (r.error) { setErr(r.error); return; }
-    setText(''); setAck(false); setFound([]); setItems([]); setChecked(null); setAi([]);
+    setText(''); setAck(false); setFound([]); setItems([]); setChecked(null); setAi([]); setBackup(null);
     setSaved(`Saved: ${final}`); setStatsKey(k => k + 1);
   }
   const counts = rows.reduce((t, r) => { t[r.status] = (t[r.status] ?? 0) + 1; if (r.conflicts.length) t.conflict++; return t; }, { conflict: 0 });
   function clearAll() {
     if (rows.length) logAudit({ actor: user, action: 'coding_assistant_done', entityType: 'coding_assistant',
       details: { ai_codes: ai.length, final_codes: rows.length, kept: rows.filter(r => ai.includes(r.code)).length } });
-    setText(''); setAck(false); setFound([]); setItems([]); setChecked(null); setAi([]); setErr('');
+    setText(''); setAck(false); setFound([]); setItems([]); setChecked(null); setAi([]); setBackup(null); setErr('');
   }
 
   return (
@@ -148,6 +151,12 @@ export default function CodingAssistant({ user }) {
                 title="Saves the codes and counts for QA stats — never the text">{saving ? 'Saving…' : '💾 Save final list'}</button>}
             </span>
           </div>
+          {backup && rows.length > 0 && (
+            <div className="ca-backup" role="alert">
+              ⚠ <strong>Answered by the backup AI model — check every code carefully.</strong> The main model was busy. The backup ({backup}) makes
+              more mistakes, such as mixing up systolic and diastolic heart failure. Try again later for the main model.
+            </div>
+          )}
           {!checked && items.length > 0 && <div className="loading-row"><div className="spinner" /> Checking the codes…</div>}
           {saved && rows.length === 0 && <p className="text-sm" role="status">✓ {saved} — recorded for QA stats with your name (codes only). The text was cleared.</p>}
           {rows.length === 0 && <p className="text-sm text-muted">No codes yet — let the AI suggest them above, or type them in below.</p>}

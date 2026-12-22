@@ -3,7 +3,7 @@ import { S, db, getActiveCompany } from '../../lib/supabase';
 import { loadCompanyRow, loadHomeFeatures } from '../../lib/company';
 import { ALL_FEATURES, isFeatureOn } from '../../lib/companyFeatures';
 import { FEATURES, grantsOf } from '../../lib/access';
-import { aiKeyStatus } from '../../lib/ai';
+import { aiConfig } from '../../lib/ai';
 import { actionLabel } from '../../lib/auditLabels';
 import { setRecord } from '../../lib/navigate';
 import NavIcon from '../../components/ui/NavIcon';
@@ -45,7 +45,7 @@ export default function AdminCentre({ tabs = [], onOpenTab }) {
       S.get('processes'),
       S.get('task_configs'),
       company?.prefix ? loadCompanyRow(company.code).then(r => r?.features ?? {}) : loadHomeFeatures(),
-      aiKeyStatus(),
+      aiConfig(),
       db('audit_log').select('created_at,actor_name,action,target_name').order('created_at', { ascending: false }).limit(5),
     ]).then(([u, p, t, f, k, a]) => {
       if (!alive) return;
@@ -143,11 +143,11 @@ export default function AdminCentre({ tabs = [], onOpenTab }) {
           </ul>
         </Card>
 
-        <Card icon="bot" title="AI & integrations" actions={openBtn({ id: 'settings', label: 'Open AI key in Settings', record: { section: 'ai' }, primary: true })}>
+        <Card icon="bot" title="AI & integrations">
           {ai === undefined || features === undefined ? loading : (
             <ul className="ac-list">
               <li>AI features: <span className={`badge ${isFeatureOn(features, 'ai') ? 'badge-green' : 'badge-gray'}`}>{isFeatureOn(features, 'ai') ? 'On' : 'Switched off by Helix Hub'}</span></li>
-              <li>AI key: {ai?.saved ? <span className="badge badge-green">Saved (ending …{ai.ending})</span> : <span className="badge badge-yellow">Not saved</span>}</li>
+              <li>AI mode: {ai?.mode === 'testing' ? <><span className="badge badge-yellow">Testing</span> <span className="text-sm text-muted">no patient or client data</span></> : <span className="badge badge-green">Live</span>} <span className="text-sm text-muted">— set up by Helix Hub</span></li>
               <li>Keka attendance: <span className={`badge ${isFeatureOn(features, 'dashboard') ? 'badge-green' : 'badge-gray'}`}>{isFeatureOn(features, 'dashboard') ? 'Page on' : 'Page off'}</span></li>
             </ul>
           )}

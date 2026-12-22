@@ -1,7 +1,6 @@
 // AI requests (PO 2026-11-12): every AI feature goes through the Supabase Edge Function "ai", which checks the sign-in
 // and the company's AI switch, uses the provider / model / mode set in Owner Console → Platform → AI, and adds the key
 // from a Supabase secret on the server. The browser never sees a key. Send only placeholders / de-identified text.
-// Until "ai" is deployed, requests fall back to the older "helix-ai" function (company Anthropic key).
 import { supabase, getSessionToken, SUPABASE_URL, SUPABASE_PUBLIC_KEY } from './supabase';
 import { AI_OFF_MESSAGE } from './companyFeatures';
 import { testingAiBlock } from './phiCheck';
@@ -54,8 +53,7 @@ export async function aiFetch(body, { feature = 'unknown' } = {}) {
     const found = testingAiBlock(typedText(body));
     if (found) throw new Error(`Testing AI: the text looks like it contains ${found}. Remove patient details and try again.`);
   }
-  let res = await post('ai', { ...body, feature });
-  if (res.status === 404) res = await post('helix-ai', body);   // "ai" not deployed yet
+  const res = await post('ai', { ...body, feature });
   if (res.status === 403) {
     const err = await res.json().catch(() => ({}));
     if (err.code === 'NO_KEY') throw new Error('NO_KEY');
@@ -67,20 +65,4 @@ export async function aiFetch(body, { feature = 'unknown' } = {}) {
     throw new Error(err.message ?? 'Testing AI: remove patient details and try again.');
   }
   return res;
-}
-
-/** Settings / pages: { saved, ending } for the signed-in company — never the key itself. (Old key, removed in Stage 3.) */
-export async function aiKeyStatus() {
-  const { data, error } = await supabase.rpc('ai_key_status');
-  return error || !data ? { saved: false } : data;
-}
-
-export async function saveAiKey(key) {
-  const { error } = await supabase.rpc('set_ai_key', { p_key: key });
-  return error ? error.message.replace(/^.*?: /, '') : null;
-}
-
-export async function clearAiKey() {
-  const { error } = await supabase.rpc('clear_ai_key');
-  return error ? error.message.replace(/^.*?: /, '') : null;
 }

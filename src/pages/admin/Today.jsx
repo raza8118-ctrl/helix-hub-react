@@ -133,7 +133,7 @@ Write a concise professional email (150-200 words) from the RCM Operations Manag
       );
       setEmailBody(text);
     } catch (err) {
-      setEmailBody(`Error: ${err.message}\n\nMake sure the Anthropic API key is saved in Settings.`);
+      setEmailBody(`The email could not be written: ${err.message}`);
     }
     setEmailLoading(false);
   }
@@ -301,7 +301,7 @@ Write a concise professional email (150-200 words) from the RCM Operations Manag
         <Modal title="AI Generated Email" onClose={() => setShowEmail(false)} wide>
           <AiTestingBanner />
           {emailLoading
-            ? <div className="fg-empty">Generating with Claude…</div>
+            ? <div className="fg-empty">Writing the email with AI…</div>
             : (
               <>
                 <textarea className="fg-email" value={emailBody} readOnly />

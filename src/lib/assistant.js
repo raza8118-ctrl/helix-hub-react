@@ -343,14 +343,14 @@ headings.`;
 
 async function callClaude(system, messages, format, feature = 'ask_helix') {
   assertAiAllowed();   // Owner Console: AI can be switched off per company
-  // Stage 4: through the helix-ai server function — the key stays on the server (NO_KEY thrown when none is saved)
+  // Stage 4: through the "ai" server function — the key stays on the server (NO_KEY thrown when none is saved)
   const res = await aiFetch({
     model: MODEL, max_tokens: 16000, system, tools: TOOLS, tool_choice: { type: 'auto' }, messages,
     output_config: { effort: 'medium', ...(format ? { format } : {}) }, fallbacks: 'default',
   }, { feature });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error(res.status === 401 ? 'The AI key in Settings was rejected — an admin needs to update it.'
+    throw new Error(res.status === 401 ? 'The AI key on the server was rejected — please contact your Helix Hub administrator.'
       : res.status === 429 ? 'The AI service is busy — please try again in a minute.'
       : err.error?.message ?? `AI request failed (${res.status}).`);
   }
@@ -450,7 +450,7 @@ export async function sendQuestion(question, knowledge, user) {
   } catch (e) {
     if (gen !== generation) return;
     setConvo({ busy: '', chat: [...convo.chat, { role: 'assistant', error: true,
-      text: e.message === 'NO_KEY' ? 'No AI key is saved in Settings — an admin can add one. Meanwhile use the Payer Directory, SOP Library or Denial Navigator search.' : e.message }] });
+      text: e.message === 'NO_KEY' ? 'AI isn’t set up yet — please contact your Helix Hub administrator. Meanwhile use the Payer Directory, SOP Library or Denial Navigator search.' : e.message }] });
   }
 }
 

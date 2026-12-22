@@ -112,7 +112,7 @@ const toBase64 = blob => new Promise((resolve, reject) => {
 
 async function askClaude(pdf) {
   assertAiAllowed();   // Owner Console: AI can be switched off per company
-  // Stage 4: through the helix-ai server function — the key stays on the server (NO_KEY thrown when none is saved)
+  // Stage 4: through the "ai" server function — the key stays on the server (NO_KEY thrown when none is saved)
   const res = await aiFetch({
     model: MODEL,
     max_tokens: 16000,
@@ -126,7 +126,7 @@ async function askClaude(pdf) {
   }, { feature: 'payer_suggestions' });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error(res.status === 401 ? 'The AI key in Settings was rejected — an admin needs to update it.'
+    throw new Error(res.status === 401 ? 'The AI key on the server was rejected — please contact your Helix Hub administrator.'
       : res.status === 429 ? 'The AI service is busy — please try again in a minute.'
       : err.error?.message ?? `AI request failed (${res.status}).`);
   }

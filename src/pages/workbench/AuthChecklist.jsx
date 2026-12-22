@@ -48,7 +48,7 @@ export default function AuthChecklist({ knowledge, user, lookupLabels, onOpenSou
       const r = await buildChecklist(req, knowledge, user, name => setBusy(`Looking in the ${lookupLabels[name] ?? 'records'}…`));
       setResult({ ...r, req });
     } catch (e) {
-      setError(e.message === 'NO_KEY' ? 'No AI key is saved in Settings — an admin can add one. Meanwhile check 🔐 Authorization rules on the payer card.' : e.message);
+      setError(e.message === 'NO_KEY' ? 'AI isn’t set up yet — please contact your Helix Hub administrator. Meanwhile check 🔐 Authorization rules on the payer card.' : e.message);
     }
     setBusy('');
   }

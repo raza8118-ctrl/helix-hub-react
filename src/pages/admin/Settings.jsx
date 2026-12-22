@@ -4,7 +4,6 @@ import { DEFAULT_TASKS, DEF_PROCS } from '../../lib/constants';
 import Modal from '../../components/shared/Modal';
 import { confirmDialog } from '../../components/shared/Dialog';
 import { logAudit } from '../../lib/helpers';
-import { aiKeyStatus, saveAiKey as storeAiKey, clearAiKey as removeAiKey } from '../../lib/ai';
 import { peekRecord, clearRecord } from '../../lib/navigate';
 
 // Company name/code, adding companies and the version history are managed by the
@@ -12,7 +11,7 @@ import { peekRecord, clearRecord } from '../../lib/navigate';
 // DEF_PROCS (built-in processes) is empty for added companies — they configure all
 // their processes in the custom process card.
 export default function Settings({ user }) {
-  // Admin Centre can open a section directly (ai · shift · targets)
+  // Admin Centre can open a section directly (shift · targets)
   useEffect(() => {
     const section = peekRecord('settings')?.section;
     if (!section) return undefined;
@@ -20,11 +19,6 @@ export default function Settings({ user }) {
     const id = setTimeout(() => document.getElementById(`settings-${section}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350);
     return () => clearTimeout(id);
   }, []);
-  const [aiKey, setAiKey]   = useState('');   // a NEW key being typed — the saved key is never loaded (security stage 4)
-  const [keyStatus, setKeyStatus] = useState(null);   // { saved, ending }
-  const [showKey, setShowKey] = useState(false);
-  const [aiSaving, setAiSaving] = useState(false);
-  const [aiMsg, setAiMsg]   = useState('');
 
   const [dstActive, setDstActive] = useState(true);
   const [dstMsg, setDstMsg]       = useState('');
@@ -47,7 +41,6 @@ export default function Settings({ user }) {
   const [taskSaving, setTaskSaving]       = useState(false);
 
   useEffect(() => {
-    aiKeyStatus().then(setKeyStatus);
     kv.get('shift_dst').then(v => setDstActive(v !== false));
     loadTaskCfg();
     loadCustomProcs();
@@ -106,33 +99,6 @@ export default function Settings({ user }) {
         }));
     }
     setCustomTaskCfg(cfg);
-  }
-
-  async function saveAiKey() {
-    const k = aiKey.trim();
-    if (!k) return;
-    if (!await confirmDialog({ title: 'Save API key?', message: 'AI email generation will use this key.', confirmText: 'Save Key' })) return;
-    setAiSaving(true);
-    const problem = await storeAiKey(k);   // kept on the server; the browser never reads it back
-    setAiSaving(false);
-    if (problem) { setAiMsg(problem); return; }
-    logAudit({ actor: user, action: 'save_ai_key', entityType: 'setting', entityId: 'anthropic_key' });   // never the key itself
-    setAiKey('');
-    setShowKey(false);
-    setKeyStatus(await aiKeyStatus());
-    setAiMsg('✓ API key saved securely on the server');
-    setTimeout(() => setAiMsg(''), 3000);
-  }
-
-  async function clearAiKey() {
-    if (!await confirmDialog({ title: 'Clear the API key?', message: 'AI email generation will stop working until a key is saved again.', tone: 'danger', confirmText: 'Clear Key' })) return;
-    const problem = await removeAiKey();
-    if (problem) { setAiMsg(problem); return; }
-    logAudit({ actor: user, action: 'clear_ai_key', entityType: 'setting', entityId: 'anthropic_key' });
-    setAiKey('');
-    setKeyStatus({ saved: false });
-    setAiMsg('Key cleared.');
-    setTimeout(() => setAiMsg(''), 2000);
   }
 
   function updateTarget(proc, name, value) {
@@ -276,48 +242,7 @@ export default function Settings({ user }) {
     <div className="fg-page st-page">
       {/* Intro (the page title is in the top bar) */}
       <div className="fg-bar">
-        <span className="fg-date">Configure API keys, shift timing, and task productivity targets</span>
-      </div>
-
-      {/* Anthropic API Key */}
-      <div className="card mb-16" id="settings-ai">
-        <div className="card-header">
-          <div className="card-title">Anthropic API Key</div>
-          <span className="badge badge-blue">AI Features</span>
-        </div>
-        <p className="text-muted text-sm" style={{ marginBottom: 14 }}>
-          Used by the AI features (AI Email, Appeal Builder wording, Ask Helix, Payer Updates, Reports). Kept on the server —
-          it is never shown again or sent to anyone's browser.
-        </p>
-        <p className="text-sm" style={{ marginBottom: 10 }}>
-          {keyStatus === null ? 'Checking…'
-            : keyStatus.saved ? <>🔒 A key is saved (ending <strong>…{keyStatus.ending}</strong>). Paste a new one below to replace it.</>
-            : 'No key is saved yet.'}
-        </p>
-        <div className="row" style={{ gap: 8 }}>
-          <input
-            type={showKey ? 'text' : 'password'}
-            value={aiKey}
-            onChange={e => setAiKey(e.target.value)}
-            placeholder={keyStatus?.saved ? 'New key to replace the saved one' : 'sk-ant-api03-…'}
-            autoComplete="off"
-            style={{ flex: 1, maxWidth: 420 }}
-          />
-          <button className="btn-sm" onClick={() => setShowKey(v => !v)}>
-            {showKey ? 'Hide' : 'Show'}
-          </button>
-          <button className="btn-primary" onClick={saveAiKey} disabled={aiSaving || !aiKey.trim()}>
-            {aiSaving ? 'Saving…' : keyStatus?.saved ? 'Replace Key' : 'Save Key'}
-          </button>
-          {keyStatus?.saved && (
-            <button className="btn-sm" style={{ color: 'var(--danger)' }} onClick={clearAiKey}>Clear</button>
-          )}
-        </div>
-        {aiMsg && (
-          <p className="text-sm" style={{ color: aiMsg.includes('✓') ? 'var(--success)' : 'var(--text-muted)', marginTop: 8 }}>
-            {aiMsg}
-          </p>
-        )}
+        <span className="fg-date">Configure shift timing and task productivity targets</span>
       </div>
 
       {/* Shift timing */}

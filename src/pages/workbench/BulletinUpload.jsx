@@ -41,7 +41,7 @@ export default function BulletinUpload({ ctx, user, onSaved }) {
       setAi(true);
       if (!r.rows.length) setError('The AI found no changes that need action. Add rows by hand if you think it missed something.');
     } catch (e) {
-      setError(e.message === 'NO_KEY' ? 'No AI key is saved in Settings — an admin can add one. You can add the rows by hand.' : e.message);
+      setError(e.message === 'NO_KEY' ? 'AI isn’t set up yet — please contact your Helix Hub administrator. You can add the rows by hand.' : e.message);
     }
     setBusy('');
   }

@@ -29,7 +29,7 @@ export default function CredChecklist({ knowledge, user, onOpenSource }) {
       setResult(await buildEnrollmentChecklist({ payer, providerType, request }, knowledge, user,
         name => setBusy(`Looking in the ${LOOKUP_LABELS[name] ?? 'records'}…`)));
     } catch (e) {
-      setError(e.message === 'NO_KEY' ? 'No AI key is saved in Settings — an admin can add one.' : e.message);
+      setError(e.message === 'NO_KEY' ? 'AI isn’t set up yet — please contact your Helix Hub administrator.' : e.message);
     }
     setBusy('');
   }

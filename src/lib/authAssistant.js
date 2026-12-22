@@ -56,7 +56,7 @@ const SCHEMA = {
 
 /**
  * Builds the checklist. req = { client (row or null), payer (row), planName, service, requestType }.
- * Returns { checklist, sources } or throws Error (NO_KEY when no AI key is saved in Settings).
+ * Returns { checklist, sources } or throws Error (NO_KEY when AI is not set up on the server).
  */
 export async function buildChecklist(req, knowledge, user, onLookup) {
   const ask = [

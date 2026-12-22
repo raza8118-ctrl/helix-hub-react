@@ -35,7 +35,7 @@ export default function AppealAIPanel({ template, form, set, effectiveType, clie
         setConfirmed(false);
       }
     } catch (e) {
-      setError(e.message === 'NO_KEY' ? 'AI wording isn’t set up — an admin can add the AI key in Settings.' : e.message);
+      setError(e.message === 'NO_KEY' ? 'AI isn’t set up yet — please contact your Helix Hub administrator.' : e.message);
     }
     setBusy(false);
   }

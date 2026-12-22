@@ -116,7 +116,7 @@ const toBase64 = file => new Promise((resolve, reject) => {
 
 /**
  * Sends the bulletin PDF to Claude. Returns { bulletin: { title, issuer, published_on }, rows } with payers matched
- * to the Payer Directory, or throws Error with a plain-English message (NO_KEY when no AI key is saved in Settings).
+ * to the Payer Directory, or throws Error with a plain-English message (NO_KEY when AI is not set up on the server).
  */
 export async function extractBulletin(file, payers, pages, user) {
   assertAiAllowed();   // Owner Console: AI can be switched off per company
@@ -124,7 +124,7 @@ export async function extractBulletin(file, payers, pages, user) {
   let found = 0;
   try {
     const data = await toBase64(file);
-    // Stage 4: through the helix-ai server function — the key stays on the server (NO_KEY thrown when none is saved)
+    // Stage 4: through the "ai" server function — the key stays on the server (NO_KEY thrown when none is saved)
     const res = await aiFetch({
       model: MODEL,
       max_tokens: 16000,
@@ -141,7 +141,7 @@ export async function extractBulletin(file, payers, pages, user) {
     }, { feature: 'bulletin_reading' });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      throw new Error(res.status === 401 ? 'The AI key in Settings was rejected — an admin needs to update it.'
+      throw new Error(res.status === 401 ? 'The AI key on the server was rejected — please contact your Helix Hub administrator.'
         : res.status === 429 ? 'The AI service is busy — please try again in a minute.'
         : res.status === 413 ? 'The PDF is too large for the AI — split it in File Tools and upload the parts.'
         : err.error?.message ?? `AI request failed (${res.status}).`);
