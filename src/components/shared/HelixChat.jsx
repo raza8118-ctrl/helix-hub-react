@@ -190,7 +190,7 @@ export default function HelixChat({ user, knowledge, initialText = '', compact =
     </div>
   );
 
-  if (!compact) return <>{list}{input}</>;
+  if (!compact) return <><AiTestingBanner style={{ marginBottom: 12 }} />{list}{input}</>;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
       <AiTestingBanner style={{ margin: '8px 12px 0' }} />

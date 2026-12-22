@@ -101,7 +101,7 @@ export default function OwnerAi({ owner, rows, onChanged }) {
               ) : (
                 <input type="text" value={form.model} onChange={e => setForm(f => ({ ...f, model: e.target.value.trim() }))} aria-label="Model" />
               )}
-              <span className="text-sm text-muted">{form.provider === 'gemini' ? 'Default: gemini-3.8-flash. If it is busy the function retries, then uses gemini-3.6-flash / gemini-3.5-flash-lite.' : 'e.g. claude-opus-5-5'}</span>
+              <span className="text-sm text-muted">{form.provider === 'gemini' ? 'Default: gemini-3.8-flash. If it is busy or silent for 8 seconds, gemini-3.6-flash and then gemini-3.5-flash-lite are asked too; the first answer is used.' : 'e.g. claude-opus-5-5'}</span>
             </label>
             <fieldset>
               <legend className="text-sm bold">Mode</legend>

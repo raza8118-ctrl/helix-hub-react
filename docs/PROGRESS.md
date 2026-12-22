@@ -62,7 +62,7 @@ limit for Acme Health is 95 days.", signature on the tool_use) works. Model set 
 provider + model + tokens, no text. A full Ask Helix run in the background tab stalled while loading its data (before any AI call)
 — to re-check in the page in Stage 2. Idea for Stage 2: on Gemini 503, retry once and then fall back to the next Flash model.
 
-**Stage 2 BUILT and deployed — Ask Helix test left (2026-12-21).** Pushed 5992734: Owner Console → Platform → AI (provider, live
+**Stage 2 BUILT, deployed and tested (2026-12-21) — waiting for PO approval.** Pushed 5992734: Owner Console → Platform → AI (provider, live
 model list, mode, BAA, AI per company, 30-day usage per feature), Testing banner on every AI screen, browser-side block, Gemini busy
 (503) retry + next Flash model. Migration 59 (ai_owner_check, service role only) run 2026-11-12; function redeployed the same day.
 Owner Console → Security crashed on master-history log lines (details.changed is a count there) → fixed (64dda97).
@@ -75,7 +75,12 @@ image) or a busy answer the next Flash model is asked as well and the first answ
 in 14 s, all answered by gemini-3.5-flash-lite; MBI sent straight to the function → 422.
 ⚠ Quality: for "acute on chronic SYSTOLIC CHF" the backup model gemini-3.5-flash-lite gave I50.33 (diastolic); gemini-3.8-flash gives
 I50.23 (correct). The page does not say which model answered — PO to decide how the Coding Assistant should handle the backup model.
-Not tested yet: Save and the company AI switch on the AI page; Ask Helix end to end (page is off in 3Gen — use Test Co).
+Tested signed in as owner: AI page Save (same settings) ok; AI switch for Test Co off → on ok; Ask Helix in Test Co (page switched on
+for the test, off again after) "What does denial code CO-29 mean…" → full answer with sources + "Where to do it" in about 40–50 s (several AI
+calls per question). Found + fixed: the full Ask Helix page had no Testing banner (only the floating chat had it). Banner seen on
+Coding Assistant, Ask Helix, Auth checklist, Credentialing checklist; on Bulletin upload, Weekly client report, Appeal wording and AI
+email it appears beside the AI button (checked in code only). The owner username is OWNER; the PO reset its password on 2026-12-21.
+Stage 3 also: "Generating with Claude…" in the AI email box is wrong while Gemini is used.
 
 **Coding Assistant Phase A (PO "Go" 2026-11-11) — DONE (all 3 stages approved 2026-11-11; AI suggestions still to verify once the AI account has credit).** (Company Data Stage 4 below still waits for the PO's own
 save test.) Workbench → "Coding Assistant" for admins + team Coding (+ grant key coding_assistant). Text box (diagnosis statements
