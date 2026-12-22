@@ -6,8 +6,8 @@
 //      with the key from a Supabase secret — GEMINI_API_KEY or ANTHROPIC_API_KEY — which never leaves the server,
 //   5. answers in the Anthropic shape the app already reads, and logs who / when / feature / provider / model / tokens
 //      (rcm.ai_log_usage_v2). It never stores or logs the request or the answer.
-//   Gemini busy (503): one retry, then the next Flash model (FALLBACK_MODELS); the answer says which model replied.
-//   Gemini silent: after 30 s (50 s with a PDF / image) straight to the next Flash model; 130 s in total, then 504.
+//   Gemini busy or silent: after 8 s (20 s with a PDF / image) the next Flash model (FALLBACK_MODELS) is asked as well, and the
+//   first answer wins (the answer says which model replied). 130 s in total, then 504.
 //   Owner Console → Platform → AI: POST { action: 'models' } with x-helix-owner-user + x-helix-owner → the providers' model lists.
 // Deploy: Supabase → Edge Functions → Deploy a new function → name "ai" → paste this file. Secrets: Edge Functions → Secrets.
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -15,10 +15,9 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 const MAX_TOKENS = 16000;
 const CLAUDE_MODELS = new Set(['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5']);
 const FALLBACK_MODELS = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];   // when the chosen Gemini model is busy
-const TRY_MS = 30000;          // one Gemini model may take this long…
-const TRY_FILE_MS = 50000;     // …or this long when a PDF / image is attached
+const NEXT_MS = 8000;          // no answer yet from Gemini: ask the next model as well…
+const NEXT_FILE_MS = 20000;    // …a PDF / image needs longer to read
 const TOTAL_MS = 130000;       // all tries together (Supabase ends a request at 150 s)
-const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-helix-session, x-helix-owner, x-helix-owner-user',
@@ -182,31 +181,40 @@ Deno.serve(async req => {
     if (!key) return reply(403, { code: 'NO_KEY', message: 'The Gemini key (secret GEMINI_API_KEY) is not set on the server.' });
     const payload = JSON.stringify(toGemini(body));
     const hasFile = body.messages.some((m: any) => Array.isArray(m?.content) && m.content.some((b: any) => b?.type === 'document' || b?.type === 'image'));
-    const end = Date.now() + TOTAL_MS;
     const models = [model, ...FALLBACK_MODELS.filter(m => m !== model)];
-    // status 504 = no answer in time; the last model may use all the time that is left
-    const call = async (m: string): Promise<{ status: number; json: any }> => {
-      const left = Math.max(1000, end - Date.now());
-      const ms = m === models[models.length - 1] ? left : Math.min(left, hasFile ? TRY_FILE_MS : TRY_MS);
+    type Out = { model: string; status: number; json: any };   // status 504 = no answer in time
+    const stop = new AbortController();
+    const limit = setTimeout(() => stop.abort(), TOTAL_MS);
+    const call = async (m: string): Promise<Out> => {
       try {
         const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`, {
-          method: 'POST', headers: { 'x-goog-api-key': key, 'content-type': 'application/json' }, body: payload, signal: AbortSignal.timeout(ms),
+          method: 'POST', headers: { 'x-goog-api-key': key, 'content-type': 'application/json' }, body: payload, signal: stop.signal,
         });
         const text = await r.text();
-        try { return { status: r.status, json: JSON.parse(text) }; } catch { return { status: r.ok ? 502 : r.status, json: {} }; }
-      } catch (e) {
-        return (e as Error)?.name === 'TimeoutError'
-          ? { status: 504, json: { error: { message: 'Gemini did not answer in time.' } } }
-          : { status: 502, json: { error: { message: 'Gemini could not be reached.' } } };
+        try { return { model: m, status: r.status, json: JSON.parse(text) }; } catch { return { model: m, status: r.ok ? 502 : r.status, json: {} }; }
+      } catch {
+        return stop.signal.aborted
+          ? { model: m, status: 504, json: { error: { message: 'Gemini did not answer in time.' } } }
+          : { model: m, status: 502, json: { error: { message: 'Gemini could not be reached.' } } };
       }
     };
-    let res = await call(model);
-    if (res.status === 503) { await sleep(1200); res = await call(model); }   // busy: one retry (not after a timeout)
-    for (const next of models.slice(1)) {                                  // still busy / silent: the next Flash model
-      if (res.status !== 503 && res.status !== 504) break;
-      model = next;
-      res = await call(model);
+    // Ask the chosen model; add the next one when it stays silent or is busy. First good answer wins, the rest are cancelled.
+    const running = new Map<string, Promise<Out>>();
+    let res: Out = { model, status: 504, json: {} };
+    for (let next = 0; next < models.length || running.size;) {
+      if (next < models.length) { running.set(models[next], call(models[next])); next++; }
+      let wait = 0;
+      const more = next < models.length ? [new Promise<null>(r => { wait = setTimeout(() => r(null), hasFile ? NEXT_FILE_MS : NEXT_MS) as unknown as number; })] : [];
+      const first = await Promise.race([...running.values(), ...more]);
+      clearTimeout(wait);
+      if (!first) continue;              // silent: also ask the next model
+      res = first;
+      running.delete(first.model);
+      if (![429, 500, 502, 503, 504].includes(first.status)) break;   // answered (or a request error no other model would fix)
     }
+    clearTimeout(limit);
+    stop.abort();
+    model = res.model;
     upstreamStatus = res.status;
     const json = res.json;
     if (res.status !== 200) {

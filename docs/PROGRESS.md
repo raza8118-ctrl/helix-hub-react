@@ -62,15 +62,19 @@ limit for Acme Health is 95 days.", signature on the tool_use) works. Model set 
 provider + model + tokens, no text. A full Ask Helix run in the background tab stalled while loading its data (before any AI call)
 — to re-check in the page in Stage 2. Idea for Stage 2: on Gemini 503, retry once and then fall back to the next Flash model.
 
-**Stage 2 BUILT — one redeploy + Ask Helix test left (2026-12-21).** Pushed 5992734: Owner Console → Platform → AI (provider, live
+**Stage 2 BUILT and deployed — Ask Helix test left (2026-12-21).** Pushed 5992734: Owner Console → Platform → AI (provider, live
 model list, mode, BAA, AI per company, 30-day usage per feature), Testing banner on every AI screen, browser-side block, Gemini busy
 (503) retry + next Flash model. Migration 59 (ai_owner_check, service role only) run 2026-11-12; function redeployed the same day.
 Owner Console → Security crashed on master-history log lines (details.changed is a count there) → fixed (64dda97).
 Tested 2026-12-21 in 3Gen with made-up text: banner shows on Coding Assistant; text with an MBI → "Not sent", no request made;
 Suggest codes → I11.0, I50.23, E11.65, Z79.4. **Found:** Gemini held requests open without answering (95 s and 38 s; the function
-itself answers in 0.4 s) and nothing had a time limit → function now gives each model 30 s (50 s with a PDF / image), then the next
-Flash model, 130 s in total, then 504; the app stops waiting at 145 s with a plain message. Checked locally with a fake Gemini (hang,
-busy, all silent, 400, MBI). ⚠ The function change is in the repo but NOT DEPLOYED yet (PO must sign in to Supabase).
+itself answers in 0.4 s) and nothing had a time limit → the app stops waiting at 145 s with a plain message; the function first got
+30 s per model (deployed, still 35–68 s because 3.8 and 3.6 Flash both stayed silent), then: after 8 s of silence (20 s with a PDF /
+image) or a busy answer the next Flash model is asked as well and the first answer wins, 130 s in total, then 504. Deployed
+2026-12-21 (sha256 of the LF text 492ee329…, 16,435 chars), 10 cases checked locally with a fake Gemini. Live: "OK" in 13–20 s, codes
+in 14 s, all answered by gemini-3.5-flash-lite; MBI sent straight to the function → 422.
+⚠ Quality: for "acute on chronic SYSTOLIC CHF" the backup model gemini-3.5-flash-lite gave I50.33 (diastolic); gemini-3.8-flash gives
+I50.23 (correct). The page does not say which model answered — PO to decide how the Coding Assistant should handle the backup model.
 Not tested yet: Save and the company AI switch on the AI page; Ask Helix end to end (page is off in 3Gen — use Test Co).
 
 **Coding Assistant Phase A (PO "Go" 2026-11-11) — DONE (all 3 stages approved 2026-11-11; AI suggestions still to verify once the AI account has credit).** (Company Data Stage 4 below still waits for the PO's own
