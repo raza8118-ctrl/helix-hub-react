@@ -23,6 +23,10 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 
 ## ▶ Current step
 
+**Rename "Master copy" → "Master Library" (PO "Go" 2026-12-21) — IN PROGRESS.** Wording only, no database change: OwnerMasterLibrary.jsx
+(opens the workspace under the new name), OwnerTabs.jsx + auditLabels.js (log labels), owner.js + OwnerMasterPush.jsx (messages).
+Left as is: companies.name in the database, the SOP version note written by the push function, the unused OwnerMasterCopy.jsx.
+
 **AI server function "ai" — Gemini for testing (PO "Go" 2026-11-12) — DONE (all 3 stages approved, last 2026-12-21).** One Edge Function `ai` for every AI
 feature (AI email, Ask Helix + Auth checklist, Appeal AI wording, bulletin reading, payer suggestions, reports summary, Coding
 Assistant); keys only from Supabase secrets GEMINI_API_KEY / ANTHROPIC_API_KEY (never in chat / code / browser). The app keeps sending
