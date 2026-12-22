@@ -223,7 +223,7 @@ Reporting FY2027 (CMS / NCHS)" at co_master/sop_18/…. Checked from Test Co: Co
 Library; SOP page read-only with Reference documents → Open (no Add / Hide); the 1-hour link returns the PDF (%PDF-). Shows "Needs
 re-check" until someone marks it verified. ICD-10-CM step: all 4 stages built.
 
-**Owner "Company Data" (PO "Go" 2026-11-10) — IN PROGRESS, Stage 1.** Owner Console → Insights → Company Data: pick a company
+**Owner "Company Data" (PO "Go" 2026-11-10) — DONE (all 4 stages, last 2026-12-21).** Owner Console → Insights → Company Data: pick a company
 (Home included) and a module — Payer Directory (payers + IDs / contacts / limits / notes), Denial codes & steps, SOPs, Code lists,
 Client Queries, Worklists, QA, Reports (daily_logs), Medicare ADR / RTP. Modules that may hold patient data: Client Queries,
 Worklists, QA, Medicare ADR / RTP. Stages, PO approval after each: 1 searchable read-only table (pages of 1,000, capped, names
@@ -272,7 +272,7 @@ new code-list row → added, again → skipped; CARC 197 preview → already in 
 left behind (0 / 0 / 0 / 0). Browser: Test Co → Denial codes → 197 → "already has this denial code… With: 1 common steps", Skip
 closes (nothing saved); SOP row has the button; Worklists has no Master column. Lint 51, build OK.
 
-**Stage 4 BUILT — waiting for PO approval (2026-11-11).** No database change. Code pushed (652789f). companyData.js: EDITS
+**Stage 4 DONE (2026-12-21; the PO asked Claude to complete the pending save test).** No database change. Code pushed (652789f). companyData.js: EDITS
 (per list: table + allowed fields — payers name / type / other names / notes / active; denial codes plain reason / official
 text / notes / retired on / active; SOPs title / summary / active; code lists description / notes / year / retired / active;
 queries status / owner / expected; worklist claims status / assigned to / follow-up; QA status / auditor; reports total /
@@ -283,7 +283,8 @@ cut at 300 characters, in the owner log + company Audit Log). New src/components
 (Actions column). Browser (Test Co, owner): worklist claim RVW-0001 → only Status / Assigned to / Follow-up date, patient-data
 note, Review off until a change; follow-up → confirm shows "Follow-up date — → 2026-11-20", Back / Cancel, NOT saved; payer
 REVIEW Payer → fields filled, blank name blocked. Saving was not tried in the browser (the session's permission check blocked a
-real data change) — PO to try one edit on Test Co.
+real data change). Save test 2026-12-21 (Test Co, RVW-0001): follow-up date — → 2026-12-29 saved and kept after Refresh, then cleared
+back to empty; "company data edit" shown in the owner log.
 
 **Smart Import (PO "Go" 2026-11-10) — DONE (all 4 stages approved 2026-11-10).** One reusable import for the Master Library (owner) and company
 imports: .xlsx / .xls / .csv, pick a sheet, header row found automatically; built-in special files recognised (Starter / _More,
