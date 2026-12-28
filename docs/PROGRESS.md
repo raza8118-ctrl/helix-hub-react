@@ -23,7 +23,13 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 
 ## ▶ Current step
 
-**11.1 ERA (835) reader and Denial Dashboard (PO "Go" 2026-12-28) — Stage 1 APPROVED (PO "Approved, start Stage 2"), Stage 2 IN PROGRESS.** Stops for approval after each stage.
+**11.1 ERA (835) reader and Denial Dashboard (PO "Go" 2026-12-28) — Stage 1 APPROVED (PO "Approved, start Stage 2"), Stage 2 BUILT, waiting for PO approval.** Stops for approval after each stage.
+- **Stage 2 result (2026-12-28):** Reports → 💵 Denial Dashboard (DenialDashboard.jsx; totals = eraDashboard() in lib/era835.js, loading =
+  loadEraDashboard() in lib/era.js). No database change. Payer / client / week totals come from era_files; codes from the denial rows of
+  era_adjustments. Checked in Test Co with 5 made-up payments: every figure matches a hand calculation, payer filter, custom dates, empty
+  view, code → Denial Navigator, Excel (5 sheets, totals only), phone width. Denial trends tab untouched. Lint 51 (all older), build OK,
+  npm test 18/18. The 5 made-up payments are left active in Test Co so the PO can look (mark them "Wrong upload" to clear).
+  NOT checked: real remits.
 - **Stage 1 result (2026-12-28):** migration 60 run (home, Test Co, Master Library: 9 tables, company rule on; no Sync structure needed). Page
   is under Claims & denials. Checked in Test Co with made-up files: balanced / off by $10 / repeat / 837 / non-835 file, payer picker,
   codes missing from the library, save, "Already saved", "Looks already saved", wrong upload + bring back, phone width. Database rows

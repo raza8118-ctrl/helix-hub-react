@@ -139,7 +139,7 @@ export default function DenialDashboard({ ctx, codes, user }) {
                   {codeRows.map(r => (
                     <tr key={r.code}>
                       <td style={{ whiteSpace: 'nowrap' }}><LinkButton onClick={() => openCode(r.code)} title={`Open ${r.code} in the Denial Navigator`}>{r.code}</LinkButton></td>
-                      <td>{reasonOf(r) || <span className="text-muted">Not in the Denial library yet</span>}</td>
+                      <td style={{ minWidth: 220 }}>{reasonOf(r) || <span className="text-muted">Not in the Denial library yet</span>}</td>
                       <td className="num">{usd(r.amount)}</td><td className="num">{r.claims}</td>
                       <td className="muted">{r.remarks.slice(0, 4).join(', ')}{r.remarks.length > 4 ? ` +${r.remarks.length - 4}` : ''}</td>
                     </tr>
