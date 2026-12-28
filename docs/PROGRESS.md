@@ -23,6 +23,21 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 
 ## ▶ Current step
 
+**11.1 ERA (835) reader and Denial Dashboard (PO "Go" 2026-12-28) — Stage 1 IN PROGRESS.** Stops for approval after each stage.
+- **Stage 1 Read and save remits:** new Workbench page Remits (ERA): client → 835 file(s) → preview (payments, claims, denials, unknown
+  payers, codes missing from the Denial library, balance check) → save. Same file can't be saved twice; wrong upload → inactive.
+- **Stage 2 Denial Dashboard:** new tab in Reports (denied $, denial rate, top codes / payers / clients, weekly trend, click a code →
+  Denial Navigator, Excel totals). The Denial trends tab stays as it is.
+- **Stage 3 Send denials to the Smart Worklist:** from the upload preview only (claim numbers aren't kept afterwards).
+- **PHI:** files are read in the browser, never uploaded, stored or sent to AI. The ERA tables NEVER hold patient name, member ID, patient
+  account number, claim number or dates of service. Claim numbers only go to the Smart Worklist (existing 90-day rule).
+- **New files:** lib/era835.js, lib/era.js, EraRemits.jsx, EraUpload.jsx, DenialDashboard.jsx (Stage 2), scripts/era835.test.mjs,
+  migration 60 20261228_era_remits.sql (era_files, era_claims, era_adjustments; additive).
+- **Changed:** modules.js, WorkbenchApp.jsx, navGroups.js, access.js, companyFeatures.js, auditLabels.js, Reports.jsx (Stage 2), docs.
+- **Choices:** CO-45, PR-1/2/3 and CO-253 are not denials; partly denied shown apart from fully denied; upload = admins, managers,
+  supervisors + Billing/Posting team; dashboard = View reports; 835 files only (no PDF / Excel EOBs).
+- **Tests:** made-up files in Test Co; PO tries one real file before approving Stage 1 (the file is never shared with Claude).
+
 **Remove the old import screens (PO "Go" 2026-12-21) — DONE 2026-12-21.** Smart Import replaced them and nothing opens them: PayerImport.jsx
 (whole file), StepsImportModal (DenialAdminTools.jsx), DenialImportModal (DenialEditors.jsx), RefImportModal (RefCodeEditors.jsx) and
 the lib functions only they used. No database change; the old code stays in Git (last version: commit 2fd6851).
