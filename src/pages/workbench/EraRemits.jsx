@@ -23,7 +23,7 @@ export default function EraRemits({ user }) {
   const [showInactive, setShowInactive] = useState(false);
   const [limit, setLimit] = useState(SHOW);
   const [uploading, setUploading] = useState(false);
-  const [done, setDone] = useState('');
+  const [done, setDone] = useState(null);                 // { saved, sent, expected, worklist }
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
@@ -61,9 +61,19 @@ export default function EraRemits({ user }) {
     <div className="fg-page">
       <div className="fg-bar">
         <span className="fg-date">Upload 835 remits to see what was paid, what was denied and why.</span>
-        {files && <Button variant="primary" size="sm" onClick={() => { setDone(''); setUploading(true); }}>⬆ Upload remits</Button>}
+        {files && <Button variant="primary" size="sm" onClick={() => { setDone(null); setUploading(true); }}>⬆ Upload remits</Button>}
       </div>
-      {done && <Notice tone="good" icon="✓">{done}</Notice>}
+      {done && (
+        <Notice tone={done.sent < done.expected ? 'warn' : 'good'} icon={done.sent < done.expected ? '⚠' : '✓'}>
+          {done.saved} payment{done.saved === 1 ? '' : 's'} saved.
+          {done.sent != null && (
+            <>
+              {' '}{done.sent < done.expected ? `Only ${done.sent} of ${done.expected}` : done.sent} denied claim{done.sent === 1 ? '' : 's'} went to the worklist “{done.worklist}”.{' '}
+              <LinkButton onClick={() => window.dispatchEvent(new CustomEvent('helix:open-tab', { detail: 'wb_worklist' }))}>Open the Smart Worklist</LinkButton> and choose Manage worklists to assign them.
+            </>
+          )}
+        </Notice>
+      )}
 
       {files === undefined ? <p className="text-muted">Loading…</p>
         : files === null ? <Notice tone="warn" icon="⚠">Remits aren’t set up yet. An admin needs to run the database update <b>20261228_era_remits.sql</b> in Supabase.</Notice>
@@ -107,11 +117,10 @@ export default function EraRemits({ user }) {
 
       {uploading && (
         <EraUpload ctx={ctx} codes={codes} saved={files ?? []} user={user} onClose={() => setUploading(false)}
-          onDone={n => {
+          onDone={r => {
             setReloadKey(k => k + 1);
-            if (n == null) return;                       // some failed: the window stays open
-            setUploading(false);
-            setDone(`${n} payment${n === 1 ? '' : 's'} saved.`);
+            setDone(r);
+            if (!r.stay) setUploading(false);            // some failed: the window stays open
           }} />
       )}
     </div>

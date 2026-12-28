@@ -1,6 +1,8 @@
 // 835 (ERA) reader, roadmap 11.1. Pure text → numbers and codes; runs in the browser only.
-// PHI: names (NM1), member IDs, patient account numbers (CLP01), claim numbers (CLP07), dates of service (DTM) and free
-// text are never picked out of the file, so they can't reach the preview, the database or the logs.
+// PHI: names (NM1), member IDs, patient account numbers (CLP01) and free text are never picked out of the file, so they
+// can't reach the preview, the database or the logs. The payer's claim number (CLP07) and dates of service are picked out
+// ONLY for denied claims, ONLY into payment.denied_claims (memory), for "Send to the Smart Worklist" (Stage 3), which keeps
+// them under its own 90-day rule. They are never saved with the remit.
 
 /** Everyday adjustments that are not denials (PO 2026-12-28). */
 export const ROUTINE = new Set(['CO-45', 'PR-1', 'PR-2', 'PR-3', 'CO-253']);
@@ -38,7 +40,10 @@ function interchanges(text) {
   return out;
 }
 
-const newClaim = f => ({ status: cleanCode(f[2], 2), billed: cents(f[3]), paid: cents(f[4]), patient: cents(f[5]), allowed: null, remarks: new Set(), adj: [], lines: [] });
+/** The payer's claim number as written, or null when it isn't one. */
+const claimNumber = v => { const s = String(v ?? '').trim(); return /^[A-Za-z0-9][A-Za-z0-9 ./-]{0,49}$/.test(s) ? s : null; };
+
+const newClaim = f => ({ number: claimNumber(f[7]), from: null, to: null, lineFrom: null, lineTo: null, status: cleanCode(f[2], 2), billed: cents(f[3]), paid: cents(f[4]), patient: cents(f[5]), allowed: null, remarks: new Set(), adj: [], lines: [] });
 
 /** CAS: group code, then up to six reason / amount / quantity sets. */
 function readCas(f) {
@@ -85,17 +90,40 @@ function finishClaim(c, no) {
 
 /** One ST…SE set → one payment. */
 function readPayment(segments, sub) {
-  const p = { payer_name: null, payee_name: null, trace: null, method: null, paid_on: null, total: 0, plb: [], claims: [] };
+  const p = { payer_name: null, payee_name: null, trace: null, method: null, paid_on: null, total: 0, plb: [], claims: [], denied_claims: [] };
   let claim = null, line = null;
   const addRemark = v => { const r = cleanCode(v, 6); if (r) (line ?? claim)?.remarks.add(r); };
-  const close = () => { if (claim) p.claims.push(finishClaim(claim, p.claims.length + 1)); claim = null; line = null; };
+  const close = () => {
+    if (claim) {
+      const c = finishClaim(claim, p.claims.length + 1);
+      p.claims.push(c);
+      if (c.outcome === 'denied' || c.outcome === 'partial') {
+        const from = claim.from ?? claim.lineFrom;
+        p.denied_claims.push({ claim_no: c.claim_no, claim_number: claim.number, dos_from: from, dos_to: claim.to ?? claim.lineTo ?? from });
+      }
+    }
+    claim = null; line = null;
+  };
+  // 232 / 233 = the claim's dates; 472 (or 150 / 151) = a service line's dates → earliest and latest
+  const readDate = (kind, iso) => {
+    if (!iso) return;
+    if (kind === '232') claim.from = iso;
+    else if (kind === '233') claim.to = iso;
+    else if (['472', '150', '151'].includes(kind)) {
+      if (!claim.lineFrom || iso < claim.lineFrom) claim.lineFrom = iso;
+      if (!claim.lineTo || iso > claim.lineTo) claim.lineTo = iso;
+    }
+  };
   for (const f of segments) {
     switch (f[0]) {
       case 'BPR':
         p.total = cents(f[2]); p.method = cleanCode(f[4], 3); p.paid_on = isoDate(f[16]);
         break;
       case 'TRN': if (!claim) p.trace ??= f[2] || null; break;
-      case 'DTM': if (!claim && f[1] === '405') p.paid_on ??= isoDate(f[2]); break;   // production date; claim dates are skipped
+      case 'DTM':
+        if (claim) readDate(f[1], isoDate(f[2]));
+        else if (f[1] === '405') p.paid_on ??= isoDate(f[2]);          // production date
+        break;
       case 'N1':
         if (claim) break;
         if (f[1] === 'PR') p.payer_name = (f[2] ?? '').trim() || null;
@@ -138,7 +166,7 @@ function readPayment(segments, sub) {
     payer_name: p.payer_name, payee_name: p.payee_name, trace: p.trace, method: p.method, paid_on: p.paid_on,
     payment_total: money(p.total), provider_adj: money(plbTotal),
     provider_codes: Object.entries(byCode).map(([code, c]) => ({ code, amount: money(c) })),
-    claims: p.claims, claim_count: p.claims.length,
+    claims: p.claims, denied_claims: p.denied_claims, claim_count: p.claims.length,
     denied_count: p.claims.filter(c => c.outcome === 'denied').length,
     partial_count: p.claims.filter(c => c.outcome === 'partial').length,
     billed: sum('billed'), paid: sum('paid'), denied: sum('denied'),
@@ -188,6 +216,37 @@ export function totalsByCode(payments) {
     r.seen.add(`${i}:${c.claim_no}`);
   })));
   return Object.values(out).map(({ cents: x, seen, ...r }) => ({ ...r, amount: money(x), claims: seen.size })).sort((a, b) => b.amount - a.amount);
+}
+
+// ── Denied claims for the Smart Worklist (Stage 3) ─────────────────────────
+
+/** "CO-197 CO-16 N290": denial codes (largest first), then remark codes, whole codes only, up to 40 characters. */
+function codeText(adjustments) {
+  const denials = adjustments.filter(a => a.is_denial).sort((a, b) => b.amount - a.amount);
+  const all = [...new Set([...denials.map(a => `${a.group_code}-${a.reason_code}`), ...denials.flatMap(a => a.remarks)])];
+  let out = '';
+  for (const c of all) { const next = out ? `${out} ${c}` : c; if (next.length > 40) break; out = next; }
+  return out || null;
+}
+
+/**
+ * Fully and partly denied claims as Smart Worklist items. balance = the denied amount; denial date = the payment date.
+ * A claim number denied more than once in these payments (same payer) is listed once, with its latest denial.
+ */
+export function denialItems(payments, clientId) {
+  const out = new Map();
+  payments.forEach((p, i) => p.denied_claims.forEach(d => {
+    const c = p.claims[d.claim_no - 1];
+    const item = {
+      claim_number: d.claim_number, payer_name: p.payer_name, payer_id: p.payer_id ?? null, client_id: clientId ?? null,
+      dos_from: d.dos_from, dos_to: d.dos_to, billed: c.billed, balance: c.denied || money(cents(c.billed) - cents(c.paid)),
+      aging_days: null, denial_date: p.paid_on, last_billed: null, denial_code: codeText(c.adjustments),
+    };
+    const key = d.claim_number ? `${p.payer_id ?? p.payer_name}|${d.claim_number}` : `${i}:${d.claim_no}`;
+    const before = out.get(key);
+    if (!before || (item.denial_date ?? '') >= (before.denial_date ?? '')) out.set(key, item);
+  }));
+  return [...out.values()];
 }
 
 // ── Denial Dashboard totals (Stage 2) ──────────────────────────────────────

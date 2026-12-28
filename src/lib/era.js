@@ -1,12 +1,13 @@
 // Remits (ERA / 835), roadmap 11.1 Stage 1: read in the browser, save amounts and codes only.
 // PHI: the 835 file stays in this browser. No patient details, claim numbers, dates of service or file names are saved
-// or logged (see lib/era835.js). claim_no is only the claim's position in the payment.
+// with a remit or logged (see lib/era835.js). claim_no is only the claim's position in the payment. Stage 3: denied claims
+// can be sent to the Smart Worklist, which keeps the payer's claim number and dates of service under its 90-day rule.
 import { db, S } from './supabase';
 import { logAudit } from './audit';
 import { hasAccess } from './access';
 import { findCode } from './denials';
-import { matchPayerName } from './worklist';
-import { parse835, totalsByCode } from './era835';
+import { matchPayerName, addDeadlines, saveWorklist } from './worklist';
+import { parse835, totalsByCode, denialItems } from './era835';
 
 export const canManageEra = user => hasAccess(user, 'era_manage');
 const MAX_MB = 50;
@@ -122,6 +123,25 @@ export async function saveEra(payments, clientId, user, onProgress) {
     if (r.ok) saved++; else failed.push({ fingerprint: p.fingerprint, payer_name: p.payer_name, error: r.error });
   }
   return { saved, failed };
+}
+
+/** May send denied claims to the Smart Worklist (same people who can upload a worklist). */
+export const canSendDenials = user => hasAccess(user, 'worklist_manage');
+
+/**
+ * Makes one Smart Worklist from the denied claims of saved payments, with the usual deadlines.
+ * → { sent, expected } or { error } (nothing was made, safe to try again).
+ */
+export async function sendDenials(payments, clientId, { name, team, countTask }, user) {
+  const items = denialItems(payments, clientId);
+  if (!items.length) return { sent: 0, expected: 0 };
+  let wl;
+  try {
+    wl = await saveWorklist({ name, client_id: clientId, team: team || null, count_task: countTask || null, dropped_columns: 0 }, await addDeadlines(items, clientId), user);
+  } catch { wl = null; }
+  if (!wl) return { error: 'The worklist could not be made.' };
+  const { count, error } = await db('worklist_items').select('id', { count: 'exact', head: true }).eq('worklist_id', wl.id);
+  return { sent: error ? items.length : count ?? 0, expected: items.length };
 }
 
 /** Wrong upload → inactive (kept, not counted), or back to active. → true / false */

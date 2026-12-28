@@ -1,6 +1,9 @@
-import { useState, useMemo, useRef } from 'react';
-import { readEraFiles, markSaved, missingCodes, saveEra, PLB_LABELS } from '../../lib/era';
-import { totalsByCode } from '../../lib/era835';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { db } from '../../lib/supabase';
+import { DEFAULT_TASKS, TEAMS } from '../../lib/constants';
+import { today } from '../../lib/helpers';
+import { readEraFiles, markSaved, missingCodes, saveEra, canSendDenials, sendDenials, PLB_LABELS } from '../../lib/era';
+import { totalsByCode, denialItems } from '../../lib/era835';
 import { findCode } from '../../lib/denials';
 import { Modal, Field, Table, Badge, Notice, Button, FormActions } from '../../components/ui';
 
@@ -9,14 +12,31 @@ const day = iso => iso ? new Date(`${iso}T00:00:00`).toLocaleDateString(undefine
 
 /**
  * ⬆ Upload remits (roadmap 11.1): client → 835 file(s) → preview → save. The files are read in this browser; only amounts
- * and codes are saved. A remit that is already saved is skipped.
+ * and codes are saved. A remit that is already saved is skipped. Stage 3: “Save + send” also makes a Smart Worklist from the
+ * denied claims; it has to happen here, because claim numbers aren’t kept with the remit.
  */
 export default function EraUpload({ ctx, codes, saved, user, onClose, onDone }) {
   const [clientId, setClientId] = useState('');
   const [read, setRead] = useState(null);        // { payments, errors } — memory only
-  const [busy, setBusy] = useState('');          // '' | 'reading' | '42%'
+  const [busy, setBusy] = useState('');          // '' | 'reading' | what is happening
   const [error, setError] = useState('');
+  const [wlName, setWlName] = useState('');       // '' = the suggested name
+  const isSupervisor = user.role === 'supervisor';
+  const [team, setTeam] = useState(isSupervisor ? (user.team ?? '') : '');
+  const [countTask, setCountTask] = useState('');
+  const [tasks, setTasks] = useState([]);
+  const [unsent, setUnsent] = useState(null);     // remits saved, but their worklist failed: { payments, saved }
   const pickNo = useRef(0);
+  const canSend = canSendDenials(user);
+
+  useEffect(() => {
+    let alive = true;
+    if (!canSend) return undefined;
+    db('task_configs').select('name').then(({ data }) => {
+      if (alive) setTasks([...new Set([...Object.values(DEFAULT_TASKS).flat().map(t => t.name), ...(data ?? []).map(r => r.name)])].sort());
+    });
+    return () => { alive = false; };
+  }, [canSend]);
 
   async function pick(list) {
     const files = [...(list ?? [])];
@@ -31,9 +51,11 @@ export default function EraUpload({ ctx, codes, saved, user, onClose, onDone }) 
 
   const cid = clientId ? Number(clientId) : null;
   const payments = useMemo(() => (read ? markSaved(read.payments, saved, cid) : []), [read, saved, cid]);
-  const fresh = payments.filter(p => !p.saved && !p.repeat);
+  const fresh = useMemo(() => payments.filter(p => !p.saved && !p.repeat), [payments]);
   const byCode = useMemo(() => totalsByCode(fresh).filter(t => t.is_denial), [fresh]);
   const missing = useMemo(() => missingCodes(fresh, codes), [fresh, codes]);
+  const toSend = useMemo(() => denialItems(fresh, cid), [fresh, cid]);
+  const suggested = `Denials – ${ctx.clients.find(c => c.id === cid)?.name ?? 'client'} – ${day(today())}`;
   const sum = k => fresh.reduce((s, p) => s + p[k], 0);
   const activePayers = ctx.payers.filter(p => p.active !== false);
   const payees = [...new Set(payments.map(p => p.payee_name).filter(Boolean))];
@@ -45,21 +67,47 @@ export default function EraUpload({ ctx, codes, saved, user, onClose, onDone }) 
     payments: r.payments.map(x => (x.fingerprint === p.fingerprint || (p.payer_name && x.payer_name === p.payer_name) ? { ...x, payer_id: id ? Number(id) : null } : x)),
   }));
 
-  async function save() {
-    if (!cid) return setError('Choose the client these remits are for.');
-    setError(''); setBusy('0%');
-    const r = await saveEra(fresh, cid, user, pct => setBusy(`${pct}%`));
+  /** Makes the worklist from payments that are saved. → true when done (or partly done, with a message). */
+  async function send(list, saved, stay) {
+    setBusy('Sending the denied claims…');
+    const r = await sendDenials(list, cid, { name: wlName.trim() || suggested, team, countTask }, user);
     setBusy('');
-    if (r.failed.length) {
-      // keep only what still has to be saved, so pressing Save again never repeats a payment
-      const left = new Set(r.failed.map(f => f.fingerprint));
-      setRead(x => ({ ...x, payments: x.payments.filter(p => left.has(p.fingerprint)) }));
-      setError(`${r.saved} saved, ${r.failed.length} not saved. ${r.failed[0].error}`);
-      if (r.saved) onDone(null);
-      return;
-    }
-    setRead(null);                               // drop the contents from memory
-    onDone(r.saved);
+    if (r.error) { setUnsent({ payments: list, saved }); return false; }
+    setUnsent(null);
+    onDone({ saved, ...r, worklist: wlName.trim() || suggested, stay });
+    return true;
+  }
+
+  async function save(withWorklist) {
+    if (!cid) return setError('Choose the client these remits are for.');
+    setError(''); setBusy('Saving… 0%');
+    const list = fresh;
+    const r = await saveEra(list, cid, user, pct => setBusy(`Saving… ${pct}%`));
+    setBusy('');
+    const failed = new Set(r.failed.map(x => x.fingerprint));
+    // keep only what still has to be saved, so pressing Save again never repeats a payment (the rest leaves the memory)
+    setRead(x => (failed.size ? { ...x, payments: x.payments.filter(p => failed.has(p.fingerprint)) } : null));
+    if (failed.size) setError(`${r.saved} saved, ${failed.size} not saved. ${r.failed[0].error}`);
+    const done = list.filter(p => !failed.has(p.fingerprint));
+    if (withWorklist && denialItems(done, cid).length) return send(done, r.saved, failed.size > 0);
+    if (r.saved) onDone({ saved: r.saved, stay: failed.size > 0 });
+  }
+
+  /** Closing after the remits were saved but the worklist failed still has to refresh the list behind this window. */
+  const close = () => { if (unsent) onDone({ saved: unsent.saved }); else onClose(); };
+
+  if (unsent) {
+    return (
+      <Modal title="⬆ Upload remits (835)" onClose={saving ? () => {} : close} wide>
+        <Notice tone="warn" icon="⚠">
+          {unsent.saved} payment{unsent.saved === 1 ? ' is' : 's are'} saved, but the worklist could not be made. Try again now: the claim numbers are lost when this window closes.
+        </Notice>
+        <FormActions>
+          <Button onClick={close} disabled={saving}>Close without a worklist</Button>
+          <Button variant="primary" onClick={() => send(unsent.payments, unsent.saved, !!read)} disabled={saving}>{saving ? busy : 'Try again'}</Button>
+        </FormActions>
+      </Modal>
+    );
   }
 
   return (
@@ -76,7 +124,7 @@ export default function EraUpload({ ctx, codes, saved, user, onClose, onDone }) 
           <input type="file" multiple accept=".835,.txt,.edi,.era,.x12,.dat,.rmt" onChange={e => pick(e.target.files)} disabled={saving} />
         </Field>
       </div>
-      <Notice icon="🔒">The files are read on this computer. Patient names, IDs, claim numbers and dates of service are never saved.</Notice>
+      <Notice icon="🔒">The files are read on this computer. Patient names and IDs are never saved. Claim numbers and dates of service are only kept if you send denied claims to the Smart Worklist, which wipes them after 90 days.</Notice>
 
       {busy === 'reading' && <p className="text-muted">Reading…</p>}
       {read?.errors.map(e => <Notice key={e.name} tone="bad" icon="⚠"><b>{e.name}:</b> {e.message}</Notice>)}
@@ -145,11 +193,42 @@ export default function EraUpload({ ctx, codes, saved, user, onClose, onDone }) 
         </>
       )}
 
+      {fresh.length > 0 && toSend.length > 0 && (canSend ? (
+        <div>
+          <p className="text-sm" style={{ marginBottom: 8 }}>
+            <b>{toSend.length} denied claim{toSend.length === 1 ? '' : 's'}</b> can go to the Smart Worklist, {usd(toSend.reduce((s, i) => s + i.balance, 0))} in total. Priorities and appeal deadlines are worked out for you.
+            {toSend.some(i => !i.payer_id) && ' Claims from payers not in the directory get no deadline.'}
+          </p>
+          <div className="row" style={{ gap: 12, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+            <Field label="Worklist name" style={{ flex: '2 1 240px' }}>
+              <input type="text" value={wlName} onChange={e => setWlName(e.target.value)} placeholder={suggested} maxLength={120} disabled={saving} />
+            </Field>
+            <Field label="Team" style={{ flex: '1 1 140px' }}>
+              <select value={team} onChange={e => setTeam(e.target.value)} disabled={saving || isSupervisor}>
+                <option value="">Any team</option>
+                {TEAMS.map(t => <option key={t} value={t}>{t}</option>)}
+              </select>
+            </Field>
+            <Field label="Counts in the Daily Report as" style={{ flex: '1 1 200px' }}>
+              <select value={countTask} onChange={e => setCountTask(e.target.value)} disabled={saving}>
+                <option value="">— Don’t link to a task —</option>
+                {tasks.map(t => <option key={t} value={t}>{t}</option>)}
+              </select>
+            </Field>
+          </div>
+        </div>
+      ) : (
+        <p className="text-sm text-muted">{toSend.length} denied claim{toSend.length === 1 ? '' : 's'} could go to the Smart Worklist. That needs “Manage worklists” access, so ask your supervisor to upload this file if you want them sent.</p>
+      ))}
+
       {error && <Notice tone="bad" icon="⚠">{error}</Notice>}
       </div>
       <FormActions>
         <Button onClick={onClose} disabled={saving}>Cancel</Button>
-        <Button variant="primary" onClick={save} disabled={!!busy || !fresh.length}>{saving ? `Saving… ${busy}` : `Save ${fresh.length || ''} payment${fresh.length === 1 ? '' : 's'}`}</Button>
+        {canSend && toSend.length > 0 && <Button onClick={() => save(false)} disabled={!!busy}>Save only</Button>}
+        <Button variant="primary" onClick={() => save(canSend && toSend.length > 0)} disabled={!!busy || !fresh.length}>
+          {saving ? busy : canSend && toSend.length > 0 ? `Save + send ${toSend.length} to the worklist` : `Save ${fresh.length || ''} payment${fresh.length === 1 ? '' : 's'}`}
+        </Button>
       </FormActions>
     </Modal>
   );

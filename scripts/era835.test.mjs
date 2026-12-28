@@ -1,7 +1,7 @@
 // 835 reader tests (roadmap 11.1) — run with `npm test`. ONLY MADE-UP REMITS: every name, ID and amount is invented.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parse835, totalsByCode, eraDashboard } from '../src/lib/era835.js';
+import { parse835, totalsByCode, eraDashboard, denialItems } from '../src/lib/era835.js';
 
 const ISA = 'ISA*00*          *00*          *ZZ*TESTPAYER      *ZZ*TESTAGENCY     *261201*1200*^*00501*000000001*0*T*:~';
 const head = (total, date = '20261201') => `ST*835*0001~BPR*I*${total}*C*ACH*CCP*01*999*DA*1*1*1*01*999*DA*2*${date}~TRN*1*TRACE001*1999999999~N1*PR*SAMPLE HEALTH PLAN~N1*PE*DEMO HOME HEALTH*XX*1999999984~LX*1~`;
@@ -26,10 +26,15 @@ test('reads payments, claims and outcomes', () => {
   assert.equal(p.claims[2].allowed, 70);
 });
 
-test('patient and claim identifiers never leave the reader', () => {
+test('patient details never leave the reader; claim numbers and dates only in denied_claims', () => {
   const { payments } = parse835(wrap(`${BODY}PLB*1999999984*20261231*WO:FAKEICN009*0~`));
-  const out = JSON.stringify(payments.map(p => ({ ...p, canonical: undefined })));
+  const out = JSON.stringify(payments.map(p => ({ ...p, canonical: undefined, denied_claims: undefined })));
   for (const s of ['FAKENAME', 'TESTY', 'FAKEMEMBER', 'FAKEACCT', 'FAKEICN', '20261103', '2026-11-03', '20261104']) assert.ok(!out.includes(s), s);
+  // Only the denied and the partly denied claim, only the payer's claim number and the service dates
+  assert.deepEqual(payments[0].denied_claims, [
+    { claim_no: 2, claim_number: 'FAKEICN002', dos_from: '2026-11-03', dos_to: '2026-11-04' },
+    { claim_no: 3, claim_number: 'FAKEICN003', dos_from: null, dos_to: null },
+  ]);
 });
 
 test('routine adjustments and negative amounts are not denials', () => {
@@ -79,6 +84,34 @@ test('wrong or damaged files get a clear message', () => {
   assert.match(parse835('hello').error, /isn’t an 835/);
   assert.match(parse835(`${ISA}GS*HC~ST*837*0001~SE*1*0001~`).error, /claim file \(837\)/);
   assert.match(parse835(wrap(BODY).split('SE*1')[0]).error, /cut off/);
+});
+
+// ── Smart Worklist items (Stage 3) ──
+test('denied claims become worklist items', () => {
+  const { payments } = parse835(wrap(BODY));
+  const items = denialItems(payments.map(p => ({ ...p, payer_id: 7 })), 3);
+  assert.deepEqual(items[0], {
+    claim_number: 'FAKEICN002', payer_name: 'SAMPLE HEALTH PLAN', payer_id: 7, client_id: 3, dos_from: '2026-11-03', dos_to: '2026-11-04',
+    billed: 200, balance: 200, aging_days: null, denial_date: '2026-12-01', last_billed: null, denial_code: 'CO-197 N290',
+  });
+  assert.deepEqual([items.length, items[1].balance, items[1].denial_code], [2, 30, 'CO-97']);
+  assert.ok(!/FAKEACCT|FAKENAME|FAKEMEMBER|TESTY/.test(JSON.stringify(items)));
+});
+
+test('service line dates, repeat denials and odd claim numbers', () => {
+  const claim = (icn, lines) => `CLP*ACCT*1*50*0*0*MB*${icn}~${lines}`;
+  const line = d => `SVC*HC:G0299*25*0~DTM*472*${d}~CAS*CO*50*25~`;
+  const one = date => parse835(wrap(`${head('0', date)}${claim('ICN1', line('20261105') + line('20261102'))}${claim('<bad>', line('20261101') + line('20261101'))}`)).payments[0];
+  const items = denialItems([one('20261215'), one('20261201')], 1);
+  assert.deepEqual([items[0].dos_from, items[0].dos_to, items[0].denial_date], ['2026-11-02', '2026-11-05', '2026-12-15']);   // latest denial kept
+  assert.deepEqual(items.map(i => i.claim_number), ['ICN1', null, null]);
+});
+
+test('long code lists are cut at a whole code', () => {
+  const cas = ['197', '16', '50', '96', '97', '109', '151', '204'].map(c => `CAS*CO*${c}*10~`).join('');
+  const { payments } = parse835(wrap(`${head('0')}CLP*X*1*80*0*0*MB*Y~${cas}`));
+  const code = denialItems(payments, 1)[0].denial_code;
+  assert.ok(code.length <= 40 && /^(CO-\d+ ?)+$/.test(code), code);
 });
 
 // ── Denial Dashboard (Stage 2) ──

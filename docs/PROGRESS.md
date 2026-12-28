@@ -23,7 +23,7 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 
 ## ▶ Current step
 
-**11.1 ERA (835) reader and Denial Dashboard (PO "Go" 2026-12-28) — Stage 1 APPROVED (PO "Approved, start Stage 2"), Stage 2 BUILT, waiting for PO approval.** Stops for approval after each stage.
+**11.1 ERA (835) reader and Denial Dashboard (PO "Go" 2026-12-28) — Stage 1 APPROVED (PO "Approved, start Stage 2"), Stage 2 APPROVED (PO "Approved, start Stage 3"), Stage 3 IN PROGRESS.** Stops for approval after each stage.
 - **Stage 2 result (2026-12-28):** Reports → 💵 Denial Dashboard (DenialDashboard.jsx; totals = eraDashboard() in lib/era835.js, loading =
   loadEraDashboard() in lib/era.js). No database change. Payer / client / week totals come from era_files; codes from the denial rows of
   era_adjustments. Checked in Test Co with 5 made-up payments: every figure matches a hand calculation, payer filter, custom dates, empty
