@@ -68,6 +68,8 @@ export const FEATURES = [
   { group: 'Tools', key: 'payer_updates_edit', label: 'Manage payer updates', defaultRoles: MANAGERS },
   // Credentialing (9.3): everyone views providers / enrollments / due dates; editing is gated (grant to the Credentialing team)
   { group: 'Tools', key: 'credentialing_edit', label: 'Manage credentialing', defaultRoles: MANAGERS },
+  // Remits (11.1): uploading 835 files; managers, supervisors and the Billing/Posting team by default
+  { group: 'Tools', key: 'era_manage', label: 'Upload remits (ERA)', defaultRoles: MONITORS, defaultTeams: ['Billing/Posting'] },
   // Reports (10.2): client-level performance numbers
   { group: 'Tools', key: 'reports_view', label: 'View reports', defaultRoles: MONITORS },
   // Notice Board (10.3): everyone reads; posting is gated (supervisors post to their own team)
@@ -85,6 +87,7 @@ export const TAB_FEATURES = {
   allocation: 'page_allocation', allocmon: 'page_allocation', feedmonitor: 'page_feedmonitor',
   team: 'page_team', settings: 'page_settings', masters: 'masters_edit', auditlog: 'audit_view',
   admincentre: 'page_settings',   // Admin Centre (PO 2026-11-09): admins, or someone given Settings
+  wb_era: 'era_manage',           // Remits (11.1)
   wb_coding: 'coding_assistant',  // Coding Assistant (PO 2026-11-11)
 };
 

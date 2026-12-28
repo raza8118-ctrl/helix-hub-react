@@ -156,6 +156,14 @@ export const WORKBENCH_MODULES = [
     ],
   },
   {
+    id: 'wb_era', label: 'Remits (ERA)', icon: '💵', phase: 11,
+    purpose: 'Upload 835 remits to see what was paid, what was denied and why. No patient details are saved.',
+    planned: [
+      'Read 835 files on this computer, with a balance check',
+      'Denied and partly denied claims by code',
+    ],
+  },
+  {
     id: 'wb_reports', label: 'Reports', icon: '📈', phase: 10,
     purpose: 'Denial trends by payer and client, and a weekly report for each client.',
     planned: [

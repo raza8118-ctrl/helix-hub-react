@@ -1,0 +1,133 @@
+// Remits (ERA / 835), roadmap 11.1 Stage 1: read in the browser, save amounts and codes only.
+// PHI: the 835 file stays in this browser. No patient details, claim numbers, dates of service or file names are saved
+// or logged (see lib/era835.js). claim_no is only the claim's position in the payment.
+import { db, S } from './supabase';
+import { logAudit } from './audit';
+import { hasAccess } from './access';
+import { findCode } from './denials';
+import { matchPayerName } from './worklist';
+import { parse835, totalsByCode } from './era835';
+
+export const canManageEra = user => hasAccess(user, 'era_manage');
+const MAX_MB = 50;
+const now = () => new Date().toISOString();
+
+export const PLB_LABELS = {
+  WO: 'Overpayment recovery', FB: 'Forwarding balance', L6: 'Interest', 72: 'Refund', CS: 'Adjustment', 50: 'Late filing penalty',
+  51: 'Interest penalty', AP: 'Advance payment', B2: 'Rebate', IR: 'IRS withholding', J1: 'Non-reimbursable', LE: 'Levy', PL: 'Payment final',
+};
+
+async function fingerprintOf(text) {
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(hash)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** Reads the picked files. → { payments (with payer_id matched and a fingerprint), errors: [{ name, message }] } */
+export async function readEraFiles(files, payers) {
+  const payments = [], errors = [];
+  const seen = new Set();
+  for (const file of files) {
+    if (file.size > MAX_MB * 1024 * 1024) { errors.push({ name: file.name, message: `Larger than ${MAX_MB} MB.` }); continue; }
+    let r;
+    try { r = parse835(await file.text()); } catch { r = { error: 'This file could not be read.' }; }
+    if (r.error) { errors.push({ name: file.name, message: r.error }); continue; }
+    for (const { canonical, ...p } of r.payments) {
+      const fingerprint = await fingerprintOf(canonical);
+      payments.push({ ...p, fingerprint, repeat: seen.has(fingerprint), payer_id: matchPayerName(payers, p.payer_name)?.id ?? null });
+      seen.add(fingerprint);
+    }
+  }
+  return { payments, errors };
+}
+
+/** Marks what is already saved: saved = the same remit; similar = same client, date and amount (e.g. from another portal). */
+export function markSaved(payments, saved, clientId) {
+  const live = saved.filter(f => f.active && f.status === 'saved');
+  return payments.map(p => {
+    const same = live.find(f => f.fingerprint === p.fingerprint) ?? null;
+    const similar = !same && p.payment_total !== 0
+      && live.some(f => f.client_id === clientId && f.paid_on === p.paid_on && Number(f.payment_total) === p.payment_total);
+    return { ...p, saved: same, similar };
+  });
+}
+
+/** Codes in the remits that the Denial library doesn't have yet: [{ code, reason: bool }]. Denials only. */
+export function missingCodes(payments, codes) {
+  const out = new Set();
+  totalsByCode(payments).filter(t => t.is_denial && t.reason !== '?').forEach(t => { if (!findCode(codes, { type: 'carc', code: t.reason })) out.add(t.reason); });
+  payments.forEach(p => p.claims.forEach(c => c.adjustments.filter(a => a.is_denial).forEach(a => a.remarks.forEach(r => {
+    if (!findCode(codes, { type: 'rarc', code: r })) out.add(r);
+  }))));
+  return [...out].sort();
+}
+
+/** Saved payments, newest first, or null when migration 60 hasn't been run. */
+export async function loadEraFiles() {
+  const out = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db('era_files').select('*').order('id', { ascending: false }).range(from, from + 999);
+    if (error) return from ? out : null;
+    out.push(...data);
+    if (data.length < 1000) return out;
+  }
+}
+
+async function insertAll(table, rows, onRows) {
+  for (let i = 0; i < rows.length; i += 500) {
+    const chunk = rows.slice(i, i + 500);
+    const r = await S.set(table, chunk);
+    if (r?.length !== chunk.length) return false;
+    onRows?.(chunk.length);
+  }
+  return true;
+}
+
+/**
+ * Saves one payment. It only counts once every row has arrived (status 'saving' → 'saved'); if something fails it is
+ * marked failed and inactive, so half a remit is never in the totals. → { ok } or { error }.
+ */
+async function savePayment(p, clientId, user, onRows) {
+  const rows = await S.set('era_files', {
+    client_id: clientId, payer_id: p.payer_id, payer_name: p.payer_name?.slice(0, 120) ?? null, paid_on: p.paid_on, method: p.method,
+    payment_total: p.payment_total, provider_adj: p.provider_adj, provider_codes: p.provider_codes, claim_count: p.claim_count,
+    denied_count: p.denied_count, partial_count: p.partial_count, billed: p.billed, paid: p.paid, denied: p.denied,
+    balanced: p.balanced, difference: p.difference, fingerprint: p.fingerprint, status: 'saving', uploaded_by: user.emp_id, updated_by: user.emp_id,
+  });
+  const id = rows?.[0]?.id;
+  if (!id) return { error: 'Could not save this payment.' };
+  const base = { file_id: id, client_id: clientId, payer_id: p.payer_id, paid_on: p.paid_on };
+  const claims = p.claims.map(c => ({
+    ...base, claim_no: c.claim_no, outcome: c.outcome, status_code: c.status_code, billed: c.billed, allowed: c.allowed, paid: c.paid,
+    patient_resp: c.patient_resp, denied: c.denied,
+  }));
+  const adjustments = p.claims.flatMap(c => c.adjustments.map(a => ({ ...base, claim_no: c.claim_no, ...a })));
+  const all = await insertAll('era_claims', claims, onRows) && await insertAll('era_adjustments', adjustments, onRows);
+  const done = all && await S.update('era_files', { status: 'saved', updated_at: now() }, { id });
+  if (!done?.length) {
+    await S.update('era_files', { status: 'failed', active: false, updated_at: now() }, { id });
+    return { error: 'Not everything arrived, so this payment was not counted. Please upload it again.' };
+  }
+  logAudit({ actor: user, action: 'era_upload', entityType: 'era_file', entityId: id,
+    details: { client_id: clientId, payer_id: p.payer_id, claims: p.claim_count, denied: p.denied_count, partial: p.partial_count, balanced: p.balanced } });
+  return { ok: true };
+}
+
+/** Saves every payment in turn. → { saved, failed: [{ payer_name, error }] } */
+export async function saveEra(payments, clientId, user, onProgress) {
+  const total = payments.reduce((s, p) => s + p.claims.length + p.claims.reduce((n, c) => n + c.adjustments.length, 0), 0);
+  let done = 0, saved = 0;
+  const failed = [];
+  for (const p of payments) {
+    const r = await savePayment(p, clientId, user, n => { done += n; onProgress?.(total ? Math.round((done / total) * 100) : 100); });
+    if (r.ok) saved++; else failed.push({ fingerprint: p.fingerprint, payer_name: p.payer_name, error: r.error });
+  }
+  return { saved, failed };
+}
+
+/** Wrong upload → inactive (kept, not counted), or back to active. → true / false */
+export async function setEraActive(file, active, user) {
+  const ok = await S.update('era_files', { active, updated_by: user.emp_id, updated_at: now() }, { id: file.id });
+  if (!ok?.length) return false;
+  logAudit({ actor: user, action: active ? 'era_activate' : 'era_deactivate', entityType: 'era_file', entityId: file.id });
+  return true;
+}
