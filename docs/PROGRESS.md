@@ -23,7 +23,7 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 
 ## ▶ Current step
 
-**11.1 ERA (835) reader and Denial Dashboard (PO "Go" 2026-12-28) — Stage 1 APPROVED (PO "Approved, start Stage 2"), Stage 2 APPROVED (PO "Approved, start Stage 3"), Stage 3 BUILT, waiting for PO approval.** Stops for approval after each stage.
+**11.1 ERA (835) reader and Denial Dashboard (PO "Go" 2026-12-28) — Stage 1 APPROVED (PO "Approved, start Stage 2"), Stage 2 APPROVED (PO "Approved, start Stage 3"), Stage 3 APPROVED — STEP 11.1 DONE (PO "Approved" 2026-12-28).** Still open: PO decision on OA-23 (counts as a denial today); no real-remit test on record.
 - **Stage 3 result (2026-12-28):** upload window → "Save + send N to the worklist" (or "Save only"); worklist name, team, Daily Report task.
   Needs "Manage worklists"; others see a note. No database change. The reader picks out CLP07 + service dates ONLY for denied / partly
   denied claims, in memory (payment.denied_claims); never the patient account number. balance = denied amount, denial date = payment date,
@@ -34,7 +34,8 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 - **Existing rule noticed (unchanged):** a payer limit with a blank / "Other" start date counts from the denial date. 3Gen has 5 "Other"
   (1 AFL, 4 CCTFL) and no blank ones.
 - Test Co now holds 7 made-up payments and the worklist "Denials – REVIEW Client – Dec 28, 2026" for the PO to look at.
-- On approval: tick 11.1 in the roadmap.
+- Next ideas from the market comparison (not on the roadmap yet, plan only when the PO names one): appeal tracker, root cause + prevention,
+  underpayment finder, authorization tracker, provider checks (NPI / OIG), 2-step sign-in for all users, manager deadline alerts.
 - **Stage 2 result (2026-12-28):** Reports → 💵 Denial Dashboard (DenialDashboard.jsx; totals = eraDashboard() in lib/era835.js, loading =
   loadEraDashboard() in lib/era.js). No database change. Payer / client / week totals come from era_files; codes from the denial rows of
   era_adjustments. Checked in Test Co with 5 made-up payments: every figure matches a hand calculation, payer filter, custom dates, empty

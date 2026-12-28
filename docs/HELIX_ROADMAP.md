@@ -86,7 +86,7 @@ How we build: one step at a time → test → git commit → next step. Tick `[x
 - [ ] 10.4 Chrome extension sidebar (later).
 
 ## Phase 11 – Claim data
-- [ ] 11.1 ERA (835) reader and Denial Dashboard: read remits in the browser, no patient details saved → dashboard → send denials to the Smart Worklist.
+- [x] 11.1 ERA (835) reader and Denial Dashboard: read remits in the browser, no patient details saved → dashboard → send denials to the Smart Worklist.
 
 ---
 
