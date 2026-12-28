@@ -70,6 +70,8 @@ export const FEATURES = [
   { group: 'Tools', key: 'credentialing_edit', label: 'Manage credentialing', defaultRoles: MANAGERS },
   // Remits (11.1): uploading 835 files; managers, supervisors and the Billing/Posting team by default
   { group: 'Tools', key: 'era_manage', label: 'Upload remits (ERA)', defaultRoles: MONITORS, defaultTeams: ['Billing/Posting'] },
+  // Appeal Tracker (11.2): everyone adds and works their own appeals; seeing and assigning others' is gated (supervisors: own team)
+  { group: 'Tools', key: 'appeals_manage', label: 'Manage appeals (see and assign others’)', defaultRoles: MONITORS },
   // Reports (10.2): client-level performance numbers
   { group: 'Tools', key: 'reports_view', label: 'View reports', defaultRoles: MONITORS },
   // Notice Board (10.3): everyone reads; posting is gated (supervisors post to their own team)

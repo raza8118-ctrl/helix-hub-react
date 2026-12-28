@@ -62,7 +62,7 @@ const BY_TAB = {
   wb_payers: 'bookmark', wb_files: 'paperclip', wb_sops: 'book', wb_training: 'grad', wb_denials: 'shield',
   wb_appeals: 'mail', wb_artools: 'calc', wb_worklist: 'clipboard', wb_qa: 'badge', wb_queries: 'chat',
   wb_handover: 'swap', wb_medicare: 'bank', wb_updates: 'news', wb_assistant: 'bot', wb_credentialing: 'card',
-  wb_reports: 'bars', wb_board: 'pin', wb_era: 'file',
+  wb_reports: 'bars', wb_board: 'pin', wb_era: 'file', wb_appealtrack: 'swap',
 };
 
 /** Sidebar group rows (lib/navGroups.js keys). */

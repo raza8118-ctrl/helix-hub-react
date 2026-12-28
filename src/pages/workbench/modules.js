@@ -164,6 +164,14 @@ export const WORKBENCH_MODULES = [
     ],
   },
   {
+    id: 'wb_appealtrack', label: 'Appeal Tracker', icon: '⚖️', phase: 11,
+    purpose: 'Every appeal from “to send” to won or lost, with its deadline. No patient details are saved.',
+    planned: [
+      'Due to send, waiting for a decision, overdue and finished',
+      'Send-by dates from the Payer Directory limits',
+    ],
+  },
+  {
     id: 'wb_reports', label: 'Reports', icon: '📈', phase: 10,
     purpose: 'Denial trends by payer and client, and a weekly report for each client.',
     planned: [
