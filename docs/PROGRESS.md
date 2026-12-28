@@ -23,7 +23,16 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 
 ## ▶ Current step
 
-**11.2 Appeal Tracker (PO "Go" 2026-12-28) — Stage 1 IN PROGRESS.** Stops for approval after each stage.
+**11.2 Appeal Tracker (PO "Go" 2026-12-28) — Stage 1 BUILT, waiting for PO approval.** Stops for approval after each stage.
+- **Stage 1 result (2026-12-28):** migration 61 20261229_appeals.sql run 2026-12-28 (PO "Yes, run it") for 3Gen, Test Co and Master Library; company
+  rule checked. Page AppealTracker.jsx + AppealEditor.jsx; lib/appealTracker.js (database), lib/appealTrackerCore.js (rules, 7 tests in
+  scripts/appealTracker.test.mjs). New access "Manage appeals" (admin, manager, supervisor). Extras: Undo, "Mistake" (inactive, bring back),
+  refuses to overwrite someone else's change, one next level per appeal (database rule), claim # field refuses names / MBI / SSN.
+  Checked in Test Co with made-up appeals: payer limit, no limit, whole path to partly won + next level, overdue, withdraw + undo, mistake,
+  clash, 90-day wipe (95 days wiped, 85 kept), assign, own-appeals query, audit log, phone width. Lint 51 (all older), build OK, npm test 29/29.
+  NOT checked: signing in as a real supervisor / team member (rules tested in code). A payer limit that counts from the date of service
+  can't be worked out (dates of service aren't kept): the person types the date.
+- Test Co holds 5 made-up appeals (AP-0001 to AP-0005) for the PO to look at.
 - **Stage 1 Tracker page:** Appeal Tracker under Claims & denials. Client, payer, claim #, denial code, level, $ appealed, denial date, how
   sent, owner. To send → Sent → Received by payer → Won / Partly won / Lost / Withdrawn. Send-by date from the Payer Directory limits;
   decision expected = sent + 30 days (editable). "Start next level" after Lost / Partly won = a linked appeal. Views: Due to send, Waiting
