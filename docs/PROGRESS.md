@@ -23,7 +23,7 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 
 ## ▶ Current step
 
-**11.1 ERA (835) reader and Denial Dashboard (PO "Go" 2026-12-28) — Stage 1 BUILT, waiting for PO approval.** Stops for approval after each stage.
+**11.1 ERA (835) reader and Denial Dashboard (PO "Go" 2026-12-28) — Stage 1 APPROVED (PO "Approved, start Stage 2"), Stage 2 IN PROGRESS.** Stops for approval after each stage.
 - **Stage 1 result (2026-12-28):** migration 60 run (home, Test Co, Master Library: 9 tables, company rule on; no Sync structure needed). Page
   is under Claims & denials. Checked in Test Co with made-up files: balanced / off by $10 / repeat / 837 / non-835 file, payer picker,
   codes missing from the library, save, "Already saved", "Looks already saved", wrong upload + bring back, phone width. Database rows

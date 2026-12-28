@@ -3,11 +3,12 @@ import { loadStepContext } from '../../lib/denialSteps';
 import { loadDenialCodes } from '../../lib/denials';
 import { canViewReports } from '../../lib/reports';
 import DenialTrends from './DenialTrends';
+import DenialDashboard from './DenialDashboard';
 import WeeklyClientReport from './WeeklyClientReport';
 import { Button } from '../../components/ui';
 
 /**
- * 📈 Reports (roadmap 10.2): 🧩 Denial trends and 🗓 Weekly client report. Read-only, for “View reports” holders
+ * 📈 Reports (roadmap 10.2): 🧩 Denial trends, 💵 Denial Dashboard (11.1, from remits) and 🗓 Weekly client report. Read-only, for “View reports” holders
  * (admin / manager / supervisor by default). Exports carry counts and names only.
  */
 export default function Reports({ user }) {
@@ -35,11 +36,12 @@ export default function Reports({ user }) {
       ) : (
         <>
           <div className="fg-choices wl-tabs" role="group" aria-label="Reports">
-            {[['denials', '🧩 Denial trends'], ['weekly', '🗓 Weekly client report']].map(([id, label]) => (
+            {[['denials', '🧩 Denial trends'], ['remits', '💵 Denial Dashboard'], ['weekly', '🗓 Weekly client report']].map(([id, label]) => (
               <Button key={id} size="sm" active={tab === id} aria-pressed={tab === id} onClick={() => setTab(id)}>{label}</Button>
             ))}
           </div>
           {tab === 'denials' && <DenialTrends ctx={ctx} codes={codes} user={user} />}
+          {tab === 'remits' && <DenialDashboard ctx={ctx} codes={codes} user={user} />}
           {tab === 'weekly' && <WeeklyClientReport ctx={ctx} user={user} />}
         </>
       )}

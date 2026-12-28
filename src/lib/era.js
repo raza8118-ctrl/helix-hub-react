@@ -131,3 +131,37 @@ export async function setEraActive(file, active, user) {
   logAudit({ actor: user, action: active ? 'era_activate' : 'era_deactivate', entityType: 'era_file', entityId: file.id });
   return true;
 }
+
+// ── Denial Dashboard (Stage 2) ──────────────────────────────────────────────
+
+/** Every row of a query (the server returns at most 1,000 per request), five requests at a time. Throws on an error. */
+async function readAll(query) {
+  const first = await query({ count: 'exact' }).range(0, 999);
+  if (first.error) throw first.error;
+  const out = [...first.data];
+  const starts = [];
+  for (let from = 1000; from < (first.count ?? 0); from += 1000) starts.push(from);
+  for (let i = 0; i < starts.length; i += 5) {
+    const pages = await Promise.all(starts.slice(i, i + 5).map(from => query({}).range(from, from + 999)));
+    pages.forEach(p => { if (p.error) throw p.error; out.push(...p.data); });
+  }
+  return out;
+}
+
+/** Rows for eraDashboard() between two payment dates. null = migration 60 hasn't been run; { error } = could not load. */
+export async function loadEraDashboard({ from, to }, user) {
+  const files = await loadEraFiles();
+  if (!files) return null;
+  try {
+    const [adjustments, notCounted] = await Promise.all([
+      readAll(opts => db('era_adjustments').select('file_id,claim_no,group_code,reason_code,remarks,amount,is_denial', opts)
+        .eq('is_denial', true).gte('paid_on', from).lte('paid_on', to).order('id')),
+      readAll(opts => db('era_claims').select('file_id', opts)
+        .in('outcome', ['reversal', 'info']).gte('paid_on', from).lte('paid_on', to).order('id')),
+    ]);
+    logAudit({ actor: user, action: 'report_view', entityType: 'report', details: { report: 'denial_dashboard', from, to } });
+    return { files, adjustments, notCounted };
+  } catch {
+    return { error: 'The remits could not be loaded. Please try again.' };
+  }
+}

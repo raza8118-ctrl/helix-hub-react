@@ -1,7 +1,7 @@
 // 835 reader tests (roadmap 11.1) — run with `npm test`. ONLY MADE-UP REMITS: every name, ID and amount is invented.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parse835, totalsByCode } from '../src/lib/era835.js';
+import { parse835, totalsByCode, eraDashboard } from '../src/lib/era835.js';
 
 const ISA = 'ISA*00*          *00*          *ZZ*TESTPAYER      *ZZ*TESTAGENCY     *261201*1200*^*00501*000000001*0*T*:~';
 const head = (total, date = '20261201') => `ST*835*0001~BPR*I*${total}*C*ACH*CCP*01*999*DA*1*1*1*01*999*DA*2*${date}~TRN*1*TRACE001*1999999999~N1*PR*SAMPLE HEALTH PLAN~N1*PE*DEMO HOME HEALTH*XX*1999999984~LX*1~`;
@@ -79,4 +79,33 @@ test('wrong or damaged files get a clear message', () => {
   assert.match(parse835('hello').error, /isn’t an 835/);
   assert.match(parse835(`${ISA}GS*HC~ST*837*0001~SE*1*0001~`).error, /claim file \(837\)/);
   assert.match(parse835(wrap(BODY).split('SE*1')[0]).error, /cut off/);
+});
+
+// ── Denial Dashboard (Stage 2) ──
+const file = (id, x) => ({ id, client_id: 1, payer_id: 1, payer_name: 'P', paid_on: '2026-12-01', status: 'saved', active: true, claim_count: 10, denied_count: 1, partial_count: 1, billed: 1000, paid: 700, denied: 100.1, ...x });
+const adj = (file_id, claim_no, reason_code, amount, remarks = []) => ({ file_id, claim_no, group_code: 'CO', reason_code, amount, remarks, is_denial: true });
+const span = { from: '2026-11-01', to: '2026-12-31', payers: [{ id: 1, name: 'Payer One' }], clients: [{ id: 1, name: 'Client A' }, { id: 2, name: 'Client B' }] };
+
+test('dashboard totals, rate and groups', () => {
+  const d = eraDashboard({
+    files: [file(1), file(2, { client_id: 2, payer_id: null, payer_name: 'Other', paid_on: '2026-12-15', denied: 200.2, claim_count: 12 })],
+    adjustments: [adj(1, 1, '197', 60.1, ['N290']), adj(1, 1, '197', 10), adj(1, 2, '97', 30), adj(2, 1, '197', 200.2, ['N290', 'MA01'])],
+    notCounted: [{ file_id: 2 }, { file_id: 2 }],
+  }, span);
+  assert.deepEqual([d.total.claims, d.total.denied, d.total.denied_count, d.total.partial_count, d.total.rate], [20, 300.3, 2, 2, 0.2]);
+  assert.deepEqual(d.byCode.map(r => [r.code, r.amount, r.claims, r.remarks]), [['CO-197', 270.3, 2, ['N290', 'MA01']], ['CO-97', 30, 1, []]]);
+  assert.deepEqual(d.byPayer.map(r => [r.name, r.denied]), [['Other', 200.2], ['Payer One', 100.1]]);
+  assert.deepEqual(d.byClient.map(r => r.name), ['Client B', 'Client A']);
+  assert.deepEqual(d.weeks.map(r => [r.key, r.denied]), [['2026-11-30', 100.1], ['2026-12-07', 0], ['2026-12-14', 200.2]]);
+});
+
+test('dashboard leaves out wrong uploads, unfinished uploads and other dates, and filters', () => {
+  const files = [file(1), file(2, { active: false }), file(3, { status: 'saving' }), file(4, { paid_on: '2026-10-31' }), file(5, { paid_on: null }), file(6, { client_id: 2 })];
+  const adjustments = files.map(f => adj(f.id, 1, '50', 5));
+  const all = eraDashboard({ files, adjustments, notCounted: [] }, span);
+  assert.deepEqual([all.total.claims, all.byCode[0].amount, all.undated], [20, 10, 1]);
+  const one = eraDashboard({ files, adjustments, notCounted: [] }, { ...span, clientId: 2 });
+  assert.deepEqual([one.total.claims, one.byCode[0].amount, one.undated], [10, 5, 0]);
+  const none = eraDashboard({ files: [], adjustments: [], notCounted: [] }, span);
+  assert.deepEqual([none.total.rate, none.weeks, none.byCode], [null, [], []]);
 });

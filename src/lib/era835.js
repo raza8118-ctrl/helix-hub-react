@@ -189,3 +189,66 @@ export function totalsByCode(payments) {
   })));
   return Object.values(out).map(({ cents: x, seen, ...r }) => ({ ...r, amount: money(x), claims: seen.size })).sort((a, b) => b.amount - a.amount);
 }
+
+// ── Denial Dashboard totals (Stage 2) ──────────────────────────────────────
+
+/** Monday of the week a date (YYYY-MM-DD) falls in. */
+function weekOf(iso) {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return d.toISOString().slice(0, 10);
+}
+const nextWeek = iso => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 7); return d.toISOString().slice(0, 10); };
+
+/**
+ * Saved remit rows → { total, byCode, byPayer, byClient, weeks, undated }.
+ * files = era_files · adjustments = denial rows of era_adjustments · notCounted = [{ file_id }], one per reversal /
+ * information-only claim. Only active, fully saved payments count. rate = claims denied fully or partly ÷ claims.
+ */
+export function eraDashboard({ files, adjustments, notCounted }, { from, to, clientId = null, payerId = null, payers = [], clients = [] }) {
+  const usable = files.filter(f => f.active && f.status === 'saved' && (!clientId || f.client_id === clientId) && (!payerId || f.payer_id === payerId));
+  const counted = usable.filter(f => f.paid_on && f.paid_on >= from && f.paid_on <= to);
+  const skip = {};
+  notCounted.forEach(c => { skip[c.file_id] = (skip[c.file_id] ?? 0) + 1; });
+
+  const blank = (key, name) => ({ key, name, claims: 0, denied_count: 0, partial_count: 0, billed: 0, paid: 0, denied: 0 });
+  const add = (r, f) => {
+    r.claims += f.claim_count - (skip[f.id] ?? 0); r.denied_count += f.denied_count; r.partial_count += f.partial_count;
+    r.billed += cents(f.billed); r.paid += cents(f.paid); r.denied += cents(f.denied);
+  };
+  const finish = r => ({ ...r, billed: money(r.billed), paid: money(r.paid), denied: money(r.denied), rate: r.claims > 0 ? (r.denied_count + r.partial_count) / r.claims : null });
+  const group = (keyOf, nameOf) => {
+    const by = new Map();
+    counted.forEach(f => { const k = keyOf(f); if (!by.has(k)) by.set(k, blank(k, nameOf(f))); add(by.get(k), f); });
+    return by;
+  };
+  const largest = by => [...by.values()].map(finish).sort((a, b) => b.denied - a.denied || b.claims - a.claims);
+
+  const total = blank('total', 'Total');
+  counted.forEach(f => add(total, f));
+  const byWeek = group(f => weekOf(f.paid_on), f => weekOf(f.paid_on));
+  const keys = [...byWeek.keys()].sort();
+  const weeks = [];
+  for (let k = keys[0]; k && k <= keys.at(-1); k = nextWeek(k)) weeks.push(finish(byWeek.get(k) ?? blank(k, k)));   // quiet weeks show as 0
+
+  const ids = new Set(counted.map(f => f.id));
+  const codes = new Map();
+  adjustments.filter(a => a.is_denial && ids.has(a.file_id)).forEach(a => {
+    const code = `${a.group_code}-${a.reason_code}`;
+    if (!codes.has(code)) codes.set(code, { code, group: a.group_code, reason: a.reason_code, cents: 0, seen: new Set(), remarks: {} });
+    const r = codes.get(code);
+    r.cents += cents(a.amount);
+    r.seen.add(`${a.file_id}:${a.claim_no}`);
+    (a.remarks ?? []).forEach(x => { r.remarks[x] = (r.remarks[x] ?? 0) + 1; });
+  });
+  const byCode = [...codes.values()].map(({ cents: x, seen, remarks, ...r }) => ({
+    ...r, amount: money(x), claims: seen.size, remarks: Object.keys(remarks).sort((a, b) => remarks[b] - remarks[a]),   // most common first
+  })).sort((a, b) => b.amount - a.amount);
+
+  return {
+    total: finish(total), byCode, weeks,
+    byPayer: largest(group(f => f.payer_id ?? `n:${(f.payer_name ?? '').toUpperCase()}`, f => payers.find(p => p.id === f.payer_id)?.name ?? f.payer_name ?? 'Unknown payer')),
+    byClient: largest(group(f => f.client_id, f => clients.find(c => c.id === f.client_id)?.name ?? 'Client')),
+    undated: usable.filter(f => !f.paid_on).length,
+  };
+}
