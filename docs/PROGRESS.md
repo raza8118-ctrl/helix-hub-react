@@ -23,6 +23,20 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 
 ## ▶ Current step
 
+**11.2 Appeal Tracker (PO "Go" 2026-12-28) — Stage 1 IN PROGRESS.** Stops for approval after each stage.
+- **Stage 1 Tracker page:** Appeal Tracker under Claims & denials. Client, payer, claim #, denial code, level, $ appealed, denial date, how
+  sent, owner. To send → Sent → Received by payer → Won / Partly won / Lost / Withdrawn. Send-by date from the Payer Directory limits;
+  decision expected = sent + 30 days (editable). "Start next level" after Lost / Partly won = a linked appeal. Views: Due to send, Waiting
+  for a decision, Overdue, Finished.
+- **Stage 2 Daily work:** "Track this appeal" on worklist claims and in the Appeal Builder (person confirms before saving); warning when the
+  claim already has an open appeal; decisions due in the Follow-ups list and sidebar count.
+- **Stage 3 Results:** Reports → Appeal results: win rate, $ recovered, days to a decision; by payer / client / code / level; Excel totals only.
+- **Database:** one new table `appeals` (migration 61, additive). Ask the PO before running it.
+- **PHI:** never saved: patient name, DOB, member ID, dates of service, letter text; no notes box. Claim # wiped 90 days after the appeal is
+  FINISHED (like the Medicare trackers). No AI. Audit log.
+- **Choices:** everyone adds and works their own; admins / managers / supervisors see and assign others' (supervisors: own team); ADRs stay in
+  the Medicare trackers; corrected claims are not appeals; $ recovered typed in by hand.
+
 **11.1 ERA (835) reader and Denial Dashboard (PO "Go" 2026-12-28) — Stage 1 APPROVED (PO "Approved, start Stage 2"), Stage 2 APPROVED (PO "Approved, start Stage 3"), Stage 3 APPROVED — STEP 11.1 DONE (PO "Approved" 2026-12-28).** OA-23 made routine (PO "OA-23 is routine", 2026-12-28; no saved remit had it, 3Gen had 0 remits). Still open: no real-remit test on record.
 - **Stage 3 result (2026-12-28):** upload window → "Save + send N to the worklist" (or "Save only"); worklist name, team, Daily Report task.
   Needs "Manage worklists"; others see a note. No database change. The reader picks out CLP07 + service dates ONLY for denied / partly
