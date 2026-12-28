@@ -64,6 +64,7 @@ export default function EraUpload({ ctx, codes, saved, user, onClose, onDone }) 
 
   return (
     <Modal title="⬆ Upload remits (835)" onClose={saving ? () => {} : onClose} wide>
+      <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'minmax(0, 1fr)' }}>
       <div className="row" style={{ gap: 12, flexWrap: 'wrap', alignItems: 'flex-start' }}>
         <Field label="Client" required style={{ flex: '1 1 220px' }}>
           <select value={clientId} onChange={e => setClientId(e.target.value)} disabled={saving}>
@@ -84,11 +85,11 @@ export default function EraUpload({ ctx, codes, saved, user, onClose, onDone }) 
         <>
           {payees.length > 0 && <p className="text-sm">Paid to: <b>{payees.join(', ')}</b>. Check this is the client you chose.</p>}
           <Table dense maxHeight={300}>
-            <thead><tr><th>Payer</th><th>Date</th><th>Check / EFT</th><th className="num">Payment</th><th className="num">Claims</th><th className="num">Denied</th><th className="num">Partly</th><th className="num">Denied $</th><th>Check</th></tr></thead>
+            <thead><tr><th>Payer</th><th>Check</th><th>Date</th><th>Check / EFT</th><th className="num">Payment</th><th className="num">Claims</th><th className="num">Denied</th><th className="num">Partly</th><th className="num">Denied $</th></tr></thead>
             <tbody>
               {payments.map((p, i) => (
                 <tr key={`${p.fingerprint}${i}`}>
-                  <td>
+                  <td style={{ minWidth: 210 }}>
                     <div>{p.payer_name ?? 'No payer name'}</div>
                     {!p.saved && !p.repeat && (
                       <select aria-label={`Payer in the directory for ${p.payer_name ?? 'this payment'}`} value={p.payer_id ?? ''} onChange={e => setPayer(p, e.target.value)} disabled={saving}>
@@ -97,19 +98,19 @@ export default function EraUpload({ ctx, codes, saved, user, onClose, onDone }) 
                       </select>
                     )}
                   </td>
-                  <td>{day(p.paid_on)}</td>
+                  <td style={{ whiteSpace: 'nowrap' }}>
+                    {p.saved ? <Badge>Already saved</Badge> : p.repeat ? <Badge>Twice in these files</Badge>
+                      : p.balanced ? <Badge tone="good">Balanced</Badge>
+                        : <Badge tone="bad" title={p.difference ? `Off by ${usd(p.difference)}` : `${p.unbalanced_claims} claim(s) don’t add up`}>{p.difference ? `Off by ${usd(p.difference)}` : `${p.unbalanced_claims} claim(s) off`}</Badge>}
+                    {p.similar && <div><Badge tone="warn" title="This client already has a payment with the same date and amount">Looks already saved</Badge></div>}
+                  </td>
+                  <td style={{ whiteSpace: 'nowrap' }}>{day(p.paid_on)}</td>
                   <td className="muted">{p.trace ?? '—'}</td>
                   <td className="num">{usd(p.payment_total)}</td>
                   <td className="num">{p.claim_count}</td>
                   <td className="num">{p.denied_count}</td>
                   <td className="num">{p.partial_count}</td>
                   <td className="num">{usd(p.denied)}</td>
-                  <td>
-                    {p.saved ? <Badge>Already saved</Badge> : p.repeat ? <Badge>Twice in these files</Badge>
-                      : p.balanced ? <Badge tone="good">Balanced</Badge>
-                        : <Badge tone="bad" title={p.difference ? `Off by ${usd(p.difference)}` : `${p.unbalanced_claims} claim(s) don’t add up`}>{p.difference ? `Off by ${usd(p.difference)}` : `${p.unbalanced_claims} claim(s) off`}</Badge>}
-                    {p.similar && <div><Badge tone="warn" title="This client already has a payment with the same date and amount">Looks already saved</Badge></div>}
-                  </td>
                 </tr>
               ))}
             </tbody>
@@ -145,6 +146,7 @@ export default function EraUpload({ ctx, codes, saved, user, onClose, onDone }) 
       )}
 
       {error && <Notice tone="bad" icon="⚠">{error}</Notice>}
+      </div>
       <FormActions>
         <Button onClick={onClose} disabled={saving}>Cancel</Button>
         <Button variant="primary" onClick={save} disabled={!!busy || !fresh.length}>{saving ? `Saving… ${busy}` : `Save ${fresh.length || ''} payment${fresh.length === 1 ? '' : 's'}`}</Button>

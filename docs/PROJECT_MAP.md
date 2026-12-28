@@ -105,6 +105,7 @@ Each added company has a copy of every table named `co_<code>__<table>`. The hom
 | `audit_log` | Who did what to whom (write-only today) | `logAudit()` in helpers |
 | `call_logs` | Only ever deleted (EmpDetail); nothing writes it | – |
 | `rcm_store` | Key/value store (see below) | `kv` helper |
+| `era_files`, `era_claims`, `era_adjustments` | Remits (835): one row per payment / claim / code; no patient details, claim numbers or dates of service | Remits (ERA) (`EraRemits.jsx`, `lib/era.js`, reader `lib/era835.js`) |
 | `companies` | Company registry (not copied); since migration 34 also features (pages off), plan, seat_limit, pause_message, banner, session_version | Login, App, Owner Console |
 | `helix_company_private`, `helix_owner_log` | Owner-only: company contact / notes, log of every owner action (no API access — owner RPCs only; never copied) | Owner Console |
 | `helix_broadcasts` | Owner banners for all / chosen companies (readable, written by owner RPC; never copied) | App banners, Owner Console |

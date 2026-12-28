@@ -84,7 +84,7 @@ export default function EraRemits({ user }) {
                   <tbody>
                     {rows.slice(0, limit).map(f => (
                       <tr key={f.id} style={f.active ? undefined : { opacity: 0.6 }}>
-                        <td>{day(f.paid_on)}</td>
+                        <td style={{ whiteSpace: 'nowrap' }}>{day(f.paid_on)}</td>
                         <td>{clientName(f.client_id)}</td>
                         <td>{payerName(f)}{!f.payer_id && <> <Badge tone="warn" title="Not matched to the Payer Directory">Not in directory</Badge></>}</td>
                         <td className="num">{usd(f.payment_total)}</td>
@@ -95,7 +95,7 @@ export default function EraRemits({ user }) {
                         <td>{f.status !== 'saved' ? <Badge tone="bad">Upload not finished</Badge> : !f.active ? <Badge>Inactive</Badge>
                           : f.balanced ? <Badge tone="good">Balanced</Badge> : <Badge tone="bad">{Number(f.difference) ? `Off by ${usd(f.difference)}` : 'Claims don’t add up'}</Badge>}</td>
                         <td className="muted">{f.uploaded_by} · {day(f.uploaded_at)}</td>
-                        <td>{f.status === 'saved' && <LinkButton onClick={() => toggle(f)}>{f.active ? 'Wrong upload' : 'Bring back'}</LinkButton>}</td>
+                        <td style={{ whiteSpace: 'nowrap' }}>{f.status === 'saved' && <LinkButton onClick={() => toggle(f)}>{f.active ? 'Wrong upload' : 'Bring back'}</LinkButton>}</td>
                       </tr>
                     ))}
                   </tbody>

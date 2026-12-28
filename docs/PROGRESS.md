@@ -23,7 +23,15 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 
 ## ▶ Current step
 
-**11.1 ERA (835) reader and Denial Dashboard (PO "Go" 2026-12-28) — Stage 1 IN PROGRESS.** Stops for approval after each stage.
+**11.1 ERA (835) reader and Denial Dashboard (PO "Go" 2026-12-28) — Stage 1 BUILT, waiting for PO approval.** Stops for approval after each stage.
+- **Stage 1 result (2026-12-28):** migration 60 run (home, Test Co, Master Library: 9 tables, company rule on; no Sync structure needed). Page
+  is under Claims & denials. Checked in Test Co with made-up files: balanced / off by $10 / repeat / 837 / non-835 file, payer picker,
+  codes missing from the library, save, "Already saved", "Looks already saved", wrong upload + bring back, phone width. Database rows
+  read back: amounts and codes only. 20,000 claims read in ~1.5 s. Lint 51 (all older), build OK, npm test 16/16 (9 new). The two test
+  payments in Test Co are inactive. NOT checked: a real remit (PO), signing in as a Billing/Posting user (access rule checked in code only).
+- Design notes: a payment counts only when all its rows arrived (status 'saved'); fingerprint = one-way SHA-256; claim_no = position only.
+  Who may upload is app-enforced (company separation is database-enforced), same as the Smart Worklist. Negative adjustments are never
+  denials. OPEN: OA-23 (paid by the primary) counts as a denial under the approved list — ask the PO.
 - **Stage 1 Read and save remits:** new Workbench page Remits (ERA): client → 835 file(s) → preview (payments, claims, denials, unknown
   payers, codes missing from the Denial library, balance check) → save. Same file can't be saved twice; wrong upload → inactive.
 - **Stage 2 Denial Dashboard:** new tab in Reports (denied $, denial rate, top codes / payers / clients, weekly trend, click a code →
