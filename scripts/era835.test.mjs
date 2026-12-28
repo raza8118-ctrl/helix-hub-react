@@ -43,6 +43,14 @@ test('routine adjustments and negative amounts are not denials', () => {
   assert.equal(p.balanced, true);
 });
 
+test('OA-23 (primary payer already paid) is routine; a real denial beside it still counts', () => {
+  const { payments } = parse835(wrap(`${head('20')}CLP*X*2*100*20*0*MB*ICN1~CAS*OA*23*80~CLP*X*2*100*0*0*MB*ICN2~CAS*OA*23*100~CLP*X*2*100*0*0*MB*ICN3~CAS*OA*23*70~CAS*CO*50*30~`));
+  const [p] = payments;
+  assert.deepEqual(p.claims.map(c => [c.outcome, c.denied]), [['paid', 0], ['zero', 0], ['denied', 30]]);
+  assert.deepEqual([p.denied, p.balanced], [30, true]);
+  assert.deepEqual(denialItems(payments, 1).map(i => [i.claim_number, i.balance, i.denial_code]), [['ICN3', 30, 'CO-50']]);
+});
+
 test('deductible plus a denied line is partly denied, not fully', () => {
   const { payments: [p] } = parse835(wrap(`${head('0')}CLP*X*1*100*0*60*MB*Y~SVC*HC:G0151*60*0~CAS*PR*1*60~SVC*HC:G0152*40*0~CAS*CO*50*40~`));
   assert.deepEqual([p.claims[0].outcome, p.claims[0].denied], ['partial', 40]);

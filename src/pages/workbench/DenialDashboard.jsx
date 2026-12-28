@@ -158,7 +158,7 @@ export default function DenialDashboard({ ctx, codes, user }) {
             <GroupCard title="By payer" icon="📇" nameLabel="Payer" rows={d.byPayer} />
             <GroupCard title="By client" icon="🏥" nameLabel="Client" rows={d.byClient} />
           </div>
-          <p className="text-sm text-muted">Contractual (CO-45), patient share (PR-1, PR-2, PR-3) and sequestration (CO-253) are not counted as denials. Reversals are left out. A claim denied and later paid on another remit counts once on each.</p>
+          <p className="text-sm text-muted">Contractual (CO-45), patient share (PR-1, PR-2, PR-3), sequestration (CO-253) and amounts the primary payer already handled (OA-23) are not counted as denials. Reversals are left out. A claim denied and later paid on another remit counts once on each.</p>
         </>
       )}
     </div>

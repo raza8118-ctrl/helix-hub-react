@@ -23,7 +23,7 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 
 ## ▶ Current step
 
-**11.1 ERA (835) reader and Denial Dashboard (PO "Go" 2026-12-28) — Stage 1 APPROVED (PO "Approved, start Stage 2"), Stage 2 APPROVED (PO "Approved, start Stage 3"), Stage 3 APPROVED — STEP 11.1 DONE (PO "Approved" 2026-12-28).** Still open: PO decision on OA-23 (counts as a denial today); no real-remit test on record.
+**11.1 ERA (835) reader and Denial Dashboard (PO "Go" 2026-12-28) — Stage 1 APPROVED (PO "Approved, start Stage 2"), Stage 2 APPROVED (PO "Approved, start Stage 3"), Stage 3 APPROVED — STEP 11.1 DONE (PO "Approved" 2026-12-28).** OA-23 made routine (PO "OA-23 is routine", 2026-12-28; no saved remit had it, 3Gen had 0 remits). Still open: no real-remit test on record.
 - **Stage 3 result (2026-12-28):** upload window → "Save + send N to the worklist" (or "Save only"); worklist name, team, Daily Report task.
   Needs "Manage worklists"; others see a note. No database change. The reader picks out CLP07 + service dates ONLY for denied / partly
   denied claims, in memory (payment.denied_claims); never the patient account number. balance = denied amount, denial date = payment date,
@@ -49,7 +49,7 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
   payments in Test Co are inactive. NOT checked: a real remit (PO), signing in as a Billing/Posting user (access rule checked in code only).
 - Design notes: a payment counts only when all its rows arrived (status 'saved'); fingerprint = one-way SHA-256; claim_no = position only.
   Who may upload is app-enforced (company separation is database-enforced), same as the Smart Worklist. Negative adjustments are never
-  denials. OPEN: OA-23 (paid by the primary) counts as a denial under the approved list — ask the PO.
+  denials. OA-23 (paid by the primary): decided 2026-12-28, routine.
 - **Stage 1 Read and save remits:** new Workbench page Remits (ERA): client → 835 file(s) → preview (payments, claims, denials, unknown
   payers, codes missing from the Denial library, balance check) → save. Same file can't be saved twice; wrong upload → inactive.
 - **Stage 2 Denial Dashboard:** new tab in Reports (denied $, denial rate, top codes / payers / clients, weekly trend, click a code →
@@ -60,7 +60,7 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 - **New files:** lib/era835.js, lib/era.js, EraRemits.jsx, EraUpload.jsx, DenialDashboard.jsx (Stage 2), scripts/era835.test.mjs,
   migration 60 20261228_era_remits.sql (era_files, era_claims, era_adjustments; additive).
 - **Changed:** modules.js, WorkbenchApp.jsx, navGroups.js, access.js, companyFeatures.js, auditLabels.js, Reports.jsx (Stage 2), docs.
-- **Choices:** CO-45, PR-1/2/3 and CO-253 are not denials; partly denied shown apart from fully denied; upload = admins, managers,
+- **Choices:** CO-45, PR-1/2/3, CO-253 and OA-23 are not denials; partly denied shown apart from fully denied; upload = admins, managers,
   supervisors + Billing/Posting team; dashboard = View reports; 835 files only (no PDF / Excel EOBs).
 - **Tests:** made-up files in Test Co; PO tries one real file before approving Stage 1 (the file is never shared with Claude).
 

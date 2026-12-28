@@ -4,8 +4,8 @@
 // ONLY for denied claims, ONLY into payment.denied_claims (memory), for "Send to the Smart Worklist" (Stage 3), which keeps
 // them under its own 90-day rule. They are never saved with the remit.
 
-/** Everyday adjustments that are not denials (PO 2026-12-28). */
-export const ROUTINE = new Set(['CO-45', 'PR-1', 'PR-2', 'PR-3', 'CO-253']);
+/** Everyday adjustments that are not denials (PO 2026-12-28). OA-23 = what an earlier payer already paid or adjusted. */
+export const ROUTINE = new Set(['CO-45', 'PR-1', 'PR-2', 'PR-3', 'CO-253', 'OA-23']);
 const PATIENT_SHARE = new Set(['PR-1', 'PR-2', 'PR-3']);
 
 export const OUTCOME_LABELS = {
