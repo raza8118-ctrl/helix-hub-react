@@ -63,8 +63,8 @@ export default function AppealResults({ ctx, user }) {
   }, [start, end, user]);
 
   const d = useMemo(() => (Array.isArray(data) ? appealResults(data, {
-    from: start, to: end, clientId: clientId ? Number(clientId) : null, payerId: payerId ? Number(payerId) : null, payers: ctx.payers, clients: ctx.clients,
-  }) : null), [data, start, end, clientId, payerId, ctx.payers, ctx.clients]);
+    from: start, to: end, clientId: clientId ? Number(clientId) : null, payerId: payerId ? Number(payerId) : null, payers: ctx.payers, clients: ctx.allClients ?? ctx.clients,
+  }) : null), [data, start, end, clientId, payerId, ctx.payers, ctx.allClients, ctx.clients]);
 
   function openCode(code) {
     setRecord('wb_denials', { query: code });

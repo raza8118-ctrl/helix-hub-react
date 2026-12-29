@@ -42,7 +42,7 @@ export default function EraRemits({ user }) {
 
   if (!allowed) return <div className="card text-muted">Remits are available to managers, supervisors and the Billing/Posting team, or anyone an admin gives “Upload remits”.</div>;
 
-  const clientName = id => ctx.clients.find(c => c.id === id)?.name ?? 'Client';
+  const clientName = id => (ctx.allClients ?? ctx.clients).find(c => c.id === id)?.name ?? 'Client';
   const payerName = f => ctx.payers.find(p => p.id === f.payer_id)?.name ?? f.payer_name ?? 'Unknown payer';
   const rows = (files ?? []).filter(f => (f.status === 'saved' || showInactive) && (f.active || showInactive) && (!clientId || f.client_id === Number(clientId)));
   const counted = rows.filter(f => f.active && f.status === 'saved');

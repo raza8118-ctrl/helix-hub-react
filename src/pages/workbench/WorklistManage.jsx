@@ -115,7 +115,7 @@ export default function WorklistManage({ worklist, items, people, ctx, user, onB
           {closed && <span className="badge badge-gray">Closed{worklist.cleared_at ? ' – details cleared' : ''}</span>}
           <span className="text-sm text-muted">
             {items.length.toLocaleString()} claims · {unassigned} unassigned{worklist.count_task ? ` · counts as “${worklist.count_task}”` : ''}
-            {worklist.client_id ? ` · ${ctx.clients.find(c => c.id === worklist.client_id)?.name ?? ''}` : ''}
+            {worklist.client_id ? ` · ${(ctx.allClients ?? ctx.clients).find(c => c.id === worklist.client_id)?.name ?? ''}` : ''}
           </span>
           <span className="row" style={{ gap: 6, marginLeft: 'auto' }}>
             <button className="btn-sm" onClick={download}>⬇ Excel</button>

@@ -51,7 +51,7 @@ export default function OverpaymentTracker({ items, ctx, people, names, user, on
           {atQuarter.map(i => (
             <div key={i.id} className="row text-sm" style={{ gap: 8, flexWrap: 'wrap', padding: '3px 0', borderTop: '1px solid var(--border)' }}>
               <b>{itemRef('overpayment', i.id)}</b>
-              <span>{ctx.clients.find(c => c.id === i.client_id)?.name ?? '—'}</span>
+              <span>{(ctx.allClients ?? ctx.clients).find(c => c.id === i.client_id)?.name ?? '—'}</span>
               <span className="text-muted">{payerOf(i.payer_id)?.name ?? 'No payer'}</span>
               {i.claim_number && <span className="text-muted">#{i.claim_number}</span>}
               <span>{money(i.amount)}</span>

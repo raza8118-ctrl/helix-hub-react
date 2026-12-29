@@ -86,7 +86,7 @@ export default function EscalationList({ escalations, queries, ctx, people, name
   const [busy, setBusy] = useState(false);
   const [historyKey, setHistoryKey] = useState(0);
 
-  const clientName = id => ctx.clients.find(c => c.id === id)?.name;
+  const clientName = id => (ctx.allClients ?? ctx.clients).find(c => c.id === id)?.name;
   const counts = {
     assigned: escalations.filter(e => e.assigned_to === user.emp_id && isOpenEsc(e)).length,
     raised: escalations.filter(e => e.raised_by === user.emp_id && isOpenEsc(e)).length,

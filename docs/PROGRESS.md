@@ -23,7 +23,7 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 
 ## ▶ Current step
 
-**11.3 Client Handover (PO "Go" 2026-12-29) — Stage 1 BUILT, waiting for PO approval.** Stops for approval after each stage. Admins only.
+**11.3 Client Handover (PO "Go" 2026-12-29) — Stage 1 APPROVED (PO "Approved, start Stage 2"), Stage 2 IN PROGRESS (migration 62 not run yet).** Admins only.
 - **Stage 1 result (2026-12-29):** Specialist → 📤 Client Handover (tab wb_offboard, feature client_handover = admins; an admin can grant it). Sheets:
   Summary, Open work, Finished work (added so finished rows stay apart), Appeals, Medicare, Remit totals, Credentialing, SOPs and rules. If any table
   can't be read, no file is made. Escalation details / resolution left out (internal). Client-only letter templates and note formats are only

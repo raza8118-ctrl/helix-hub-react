@@ -61,7 +61,7 @@ export default function AppealTracker({ user }) {
   const seen = useMemo(() => visibleTo(rows ?? [], user, people, manages), [rows, user, people, manages]);
   const opened = wanted ? seen.find(a => a.id === wanted) : null;
   const view = chosenView ?? (opened ? viewOf(opened) : 'send');
-  const clientName = id => ctx.clients.find(c => c.id === id)?.name ?? 'Client';
+  const clientName = id => (ctx.allClients ?? ctx.clients).find(c => c.id === id)?.name ?? 'Client';
   const payerName = a => ctx.payers.find(p => p.id === a.payer_id)?.name ?? a.payer_name ?? 'Payer';
 
   const q = query.trim().toLowerCase();

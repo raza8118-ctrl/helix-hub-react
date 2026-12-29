@@ -11,7 +11,7 @@ const sum = list => list.reduce((t, i) => t + Number(i.amount ?? 0), 0);
  * RTP / suspense by age — totals and per client. Excel export has no claim numbers.
  */
 export default function MedicareOverview({ data, ctx, names, onOpen }) {
-  const clientName = id => ctx.clients.find(c => c.id === id)?.name ?? '—';
+  const clientName = id => (ctx.allClients ?? ctx.clients).find(c => c.id === id)?.name ?? '—';
   const openAdr = data.adr.filter(i => !isDone('adr', i));
   const adrSoon = openAdr.filter(i => daysLeft(i) != null && daysLeft(i) >= 0 && daysLeft(i) <= ADR_WARN_DAYS);
   const adrLate = openAdr.filter(i => daysLeft(i) != null && daysLeft(i) < 0);

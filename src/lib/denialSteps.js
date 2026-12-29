@@ -30,6 +30,7 @@ export async function loadStepContext() {
   const byName = (a, b) => (a.name ?? a.title ?? '').localeCompare(b.name ?? b.title ?? '');
   return {
     clients: (clients.data ?? []).filter(c => c.active !== false).sort(byName),
+    allClients: (clients.data ?? []).sort(byName),          // closed ones too: only for showing names on old records
     payers: (payers.data ?? []).sort(byName),
     sops: (sops.data ?? []).sort(byName),
   };

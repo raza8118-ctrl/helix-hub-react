@@ -1,7 +1,7 @@
 // Client Handover rules (roadmap 11.3) — run with `npm test`. Every claim number, name and amount is made up.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { handoverSheets, summaryRows, removedCount, handoverFileName, pieces, CLAIM_REMOVED } from '../src/lib/clientHandoverCore.js';
+import { handoverSheets, summaryRows, removedCount, handoverFileName, pieces, CLAIM_REMOVED, closeoutSteps, recordProblem, sameName, addedSince, textsWith, proofLines } from '../src/lib/clientHandoverCore.js';
 
 const L = (...v) => v.map(x => ({ value: x, label: x.toUpperCase() }));
 const labels = {
@@ -66,4 +66,33 @@ test('summary and file name', () => {
   assert.deepEqual([rows.find(r => r.Item === 'Appeals').Value, rows.at(-1).Value], [1, 2]);
   assert.equal(handoverFileName('A/B: Home & Health, Inc.', '2026-12-29'), 'client-handover-A-B-Home-Health-Inc-2026-12-29.xlsx');
   assert.equal(handoverSheets(empty, names, labels).every(s => s.rows.length === 0), true);
+});
+
+test('close-out: the wipe needs a confirmed handover and a closed client', () => {
+  const sent = { file_on: 'x', sent_on: '2026-12-01', sent_method: 'sftp' };
+  const confirmed = { ...sent, received_by: 'Pat', confirmed_on: '2026-12-02' };
+  const can = h => { const s = closeoutSteps(h); return [s.canClose, s.canWipe]; };
+  assert.deepEqual([null, sent, { ...sent, closed_at: 'x' }, confirmed, { ...confirmed, closed_at: 'x' }, { ...confirmed, closed_at: 'x', wiped_at: 'x' }].map(can),
+    [[false, false], [true, false], [false, false], [true, false], [false, true], [false, false]]);
+  const T = '2026-12-29';
+  assert.equal(recordProblem({ sent_on: '2026-12-01', sent_method: 'sftp' }, T), null);
+  assert.equal(recordProblem({ ...confirmed }, T), null);
+  for (const bad of [{}, { sent_on: '2026-12-30', sent_method: 'sftp' }, { ...sent, received_by: 'Pat' }, { ...sent, received_by: ' ', confirmed_on: '2026-12-02' }, { ...confirmed, confirmed_on: '2026-11-30' }]) assert.ok(recordProblem(bad, T));
+  assert.deepEqual([sameName('  sample  HOME health', 'Sample Home Health'), sameName('', 'A'), sameName('Sample Home', 'Sample Home Health')], [true, false, false]);
+});
+
+test('close-out: records added after the file, and claim numbers left in typed text', () => {
+  const sheets = [{ name: 'Open work', rows: [1, 2] }, { name: 'Finished work', rows: [1, 2, 3] }, { name: 'Appeals', rows: [1, 2] }];
+  assert.deepEqual(addedSince({ 'Open work': 5, 'Finished work': 0, Appeals: 1 }, sheets), [{ name: 'Appeals', more: 1 }]);     // 5 items, only moved to finished
+  assert.deepEqual(textsWith(['TEST001', 'ab12', '12', null], [{ ref: 'Q-1', text: 'see test001 please' }, { ref: 'Q-1', text: 'AB12' }, { ref: 'E-2', text: 'level 12' }, { ref: 'E-3', text: null }]), ['Q-1']);
+});
+
+test('close-out: the proof says only what was done', () => {
+  const o = { company: 'Demo Co', nameOf: x => x, day: v => v };
+  const base = { client_name: 'Demo', file_on: 'D1', file_by: 'Ann', file_counts: { Appeals: 2, Medicare: 0 }, sent_on: 'D2', sent_method: 'sftp', text_refs: [] };
+  const val = (h, l) => proofLines(h, o).find(r => r.label === l)?.value;
+  assert.deepEqual([val(base, 'Records in the file'), val(base, 'Receipt confirmed'), val(base, 'Claim details wiped'), val(base, 'Records wiped')], ['Appeals: 2', 'Not confirmed yet', 'Not wiped yet', undefined]);
+  const done = { ...base, closed_at: 'D3', closed_by: 'Ann', wiped_at: 'D4', wiped_by: 'Ann', wiped_counts: { Appeals: 2 }, text_refs: ['Q-0001'] };
+  assert.equal(val(done, 'Claim details wiped'), 'D4 by Ann');
+  assert.ok(proofLines(done, o).some(r => /1 record still mentioned/.test(r.note ?? '')));
 });

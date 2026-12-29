@@ -71,7 +71,7 @@ export default function MedicareTrackerList({ kind, items, ctx, people, names, u
   const [modal, setModal] = useState(null);             // { kind: 'edit' | 'note' | 'new', item }
   const [busy, setBusy] = useState(false);
   const [historyKey, setHistoryKey] = useState(0);
-  const clientName = id => ctx.clients.find(c => c.id === id)?.name;
+  const clientName = id => (ctx.allClients ?? ctx.clients).find(c => c.id === id)?.name;
 
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();

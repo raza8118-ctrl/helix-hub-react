@@ -15,7 +15,7 @@ export function CodeStepsModal({ code, steps, ctx, user, onClose, onChanged }) {
   const [addScope, setAddScope] = useState('');
   const [addClient, setAddClient] = useState('');
   const entries = steps.filter(s => s.code_id === code.id);
-  const targetName = s => s.scope === 'client' ? ctx.clients.find(c => c.id === s.client_id)?.name ?? `Client #${s.client_id}`
+  const targetName = s => s.scope === 'client' ? (ctx.allClients ?? ctx.clients).find(c => c.id === s.client_id)?.name ?? `Client #${s.client_id}`
     : s.scope === 'payer' ? ctx.payers.find(p => p.id === s.payer_id)?.name ?? `Payer #${s.payer_id}` : null;
   const order = { common: 0, client: 1, payer: 2 };
   const sorted = [...entries].sort((a, b) => (b.active !== false) - (a.active !== false) || order[a.scope] - order[b.scope]

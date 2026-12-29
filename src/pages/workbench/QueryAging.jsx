@@ -9,11 +9,11 @@ const num = v => (v ? v : '—');
  * per owner. Excel export has no claim numbers.
  */
 export default function QueryAging({ queries, ctx, names }) {
-  const clientName = id => ctx.clients.find(c => c.id === id)?.name ?? '—';
+  const clientName = id => (ctx.allClients ?? ctx.clients).find(c => c.id === id)?.name ?? '—';
   const byClient = useMemo(() => {
-    const nameOf = id => ctx.clients.find(c => c.id === id)?.name ?? '';
+    const nameOf = id => (ctx.allClients ?? ctx.clients).find(c => c.id === id)?.name ?? '';
     return agingBy(queries, 'client_id').sort((a, b) => b.open - a.open || nameOf(a.key).localeCompare(nameOf(b.key)));
-  }, [queries, ctx.clients]);
+  }, [queries, ctx.allClients, ctx.clients]);
   const byOwner = useMemo(() => agingBy(queries, 'owner_emp_id').filter(r => r.open > 0).sort((a, b) => b.open - a.open), [queries]);
   const total = byClient.reduce((t, r) => ({ open: t.open + r.open, overdue: t.overdue + r.overdue, escalated: t.escalated + r.escalated }), { open: 0, overdue: 0, escalated: 0 });
 

@@ -25,7 +25,7 @@ export default function CredProviders({ data, ctx, user, canEdit, openId, onOpen
   const [clientId, setClientId] = useState('ALL');
   const [showOff, setShowOff] = useState(false);
   const [editing, setEditing] = useState(null);          // { kind, row?, extra? }
-  const clientName = id => ctx.clients.find(c => c.id === id)?.name;
+  const clientName = id => (ctx.allClients ?? ctx.clients).find(c => c.id === id)?.name;
   const payerName = id => ctx.payers.find(p => p.id === id)?.name ?? 'Payer';
 
   const list = useMemo(() => {

@@ -30,7 +30,7 @@ export default function DenialAdmin({ codes, steps, ctx, user, onChanged }) {
   const [reviewLayer, setReviewLayer] = useState('ALL');
 
   const live = useMemo(() => steps.filter(s => s.active !== false), [steps]);
-  const clientName = id => ctx.clients.find(c => c.id === id)?.name ?? `Client #${id}`;
+  const clientName = id => (ctx.allClients ?? ctx.clients).find(c => c.id === id)?.name ?? `Client #${id}`;
   const payerName = id => ctx.payers.find(p => p.id === id)?.name ?? `Payer #${id}`;
   const client = ctx.clients.find(c => String(c.id) === clientId) ?? null;
 

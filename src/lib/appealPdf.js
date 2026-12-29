@@ -216,3 +216,27 @@ export async function buildAppealPdf({ letterText, form, values, ctx, cover }) {
   if (!parts.length) throw new Error('Nothing to build.');
   return parts.length === 1 ? parts[0] : mergePdfs(parts);
 }
+
+// ── Client Handover proof (11.3) ────────────────────────────────────────────
+
+/** lines: [{ head } | { label, value } | { note }]. No claim or patient details. */
+export async function buildProofPdf(title, lines, footer) {
+  const { PDFDocument, StandardFonts, rgb } = await pdfLib();
+  const pdf = await PDFDocument.create();
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const L = 60, col = 150, lead = 15, grey = rgb(0.35, 0.35, 0.35);
+  let page = pdf.addPage(PAGE);
+  let y = PAGE[1] - 80;
+  const room = n => { if (y - n < 60) { page = pdf.addPage(PAGE); y = PAGE[1] - 80; } };
+  page.drawText(ansi(title), { x: L, y, size: 20, font: bold });
+  y -= 34;
+  const block = (text, x, f, size, color) => wrap(ansi(text).replace(/\n/g, ' '), f, size, PAGE[0] - L - x).forEach(l => { room(lead); page.drawText(l, { x, y, size, font: f, color }); y -= lead; });
+  for (const r of lines) {
+    if (r.head) { room(60); y -= 12; page.drawText(ansi(r.head), { x: L, y, size: 13, font: bold }); y -= 22; }
+    else if (r.note) { y -= 6; block(r.note, L, font, 9.5, grey); }
+    else { room(lead); page.drawText(ansi(r.label), { x: L, y, size: 10.5, font: bold }); block(r.value, L + col, font, 10.5); y -= 4; }
+  }
+  pdf.getPages().forEach(p => p.drawText(ansi(footer), { x: L, y: 36, size: 9, font, color: grey }));
+  return pdf.save();
+}

@@ -15,7 +15,7 @@ const openDenials = () => window.dispatchEvent(new CustomEvent('helix:open-tab',
 /** The full entry: what goes wrong, why it matters, fix steps, how to avoid it, links (also shown from My audits). */
 export function MistakeDetails({ m, ctx }) {
   const sop = m.sop_id ? ctx.sops.find(s => s.id === m.sop_id) : null;
-  const client = m.client_id ? ctx.clients.find(c => c.id === m.client_id) : null;
+  const client = m.client_id ? (ctx.allClients ?? ctx.clients).find(c => c.id === m.client_id) : null;
   const payer = m.payer_id ? ctx.payers.find(p => p.id === m.payer_id) : null;
   return (
     <div>

@@ -64,8 +64,8 @@ export default function DenialDashboard({ ctx, codes, user }) {
   }, [start, end, user]);
 
   const d = useMemo(() => (data && !data.error ? eraDashboard(data, {
-    from: start, to: end, clientId: clientId ? Number(clientId) : null, payerId: payerId ? Number(payerId) : null, payers: ctx.payers, clients: ctx.clients,
-  }) : null), [data, start, end, clientId, payerId, ctx.payers, ctx.clients]);
+    from: start, to: end, clientId: clientId ? Number(clientId) : null, payerId: payerId ? Number(payerId) : null, payers: ctx.payers, clients: ctx.allClients ?? ctx.clients,
+  }) : null), [data, start, end, clientId, payerId, ctx.payers, ctx.allClients, ctx.clients]);
   const reasonOf = r => findCode(codes, { type: 'carc', code: r.reason })?.plain_reason ?? '';
 
   function openCode(code) {

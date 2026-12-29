@@ -12,7 +12,7 @@ export function AuditDetails({ audit, setup, ctx, names, mistakes = [] }) {
   const catName = id => setup.categories.find(c => c.id === id)?.name ?? 'No category';
   const sop = id => ctx.sops.find(s => s.id === id);
   const card = setup.scorecards.find(c => c.id === audit.scorecard_id);
-  const client = ctx.clients.find(c => c.id === audit.client_id);
+  const client = (ctx.allClients ?? ctx.clients).find(c => c.id === audit.client_id);
   const payer = ctx.payers.find(p => p.id === audit.payer_id);
   return (
     <div>

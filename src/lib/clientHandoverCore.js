@@ -125,3 +125,68 @@ export function summaryRows({ client, date, sheets, extras }) {
     ...(extras.templates ? [{ Item: 'Not in this file', Value: extras.templates, Note: 'Appeal letter templates and claim note formats made for this client' }] : []),
   ];
 }
+
+// ── Close-out (Stage 2) ────────────────────────────────────────────────────
+
+export const SENT_METHODS = [
+  { value: 'sftp', label: 'SFTP' }, { value: 'portal', label: 'Client’s portal' }, { value: 'secure_email', label: 'Encrypted email' },
+  { value: 'drive', label: 'Secure shared folder' }, { value: 'other', label: 'Other secure way' },
+];
+
+/** What can be done now. h = client_handovers row (or null). */
+export function closeoutSteps(h) {
+  const confirmed = !!(h?.sent_on && h.sent_method && h.received_by && h.confirmed_on);
+  return { file: !!h?.file_on, sent: !!h?.sent_on, confirmed, closed: !!h?.closed_at, wiped: !!h?.wiped_at, canClose: !!h?.file_on && !h.closed_at, canWipe: confirmed && !!h.closed_at && !h.wiped_at };
+}
+
+/** Problem with the typed sent / confirmed details, or null. Confirmation can be added later, but both parts together. */
+export function recordProblem(r, day) {
+  if (!r.sent_on || !r.sent_method) return 'Enter when and how the file was sent.';
+  if (r.sent_on > day) return 'The sent date can’t be in the future.';
+  const who = r.received_by?.trim();
+  if (!!who !== !!r.confirmed_on) return 'Enter both who confirmed it and the date, or leave both empty for now.';
+  if (r.confirmed_on && r.confirmed_on > day) return 'The confirmed date can’t be in the future.';
+  if (r.confirmed_on && r.confirmed_on < r.sent_on) return 'It can’t be confirmed before it was sent.';
+  return null;
+}
+
+export const sameName = (typed, name) => typed.trim().toLowerCase().replace(/\s+/g, ' ') === name.trim().toLowerCase().replace(/\s+/g, ' ');
+
+/** Sheets with more records now than in the file that was made: [{ name, more }]. */
+export const addedSince = (counts, sheets) => sheets.map(s => ({ name: s.name, more: s.rows.length - (counts?.[s.name] ?? 0) }))
+  // Work moves from open to finished by itself, so the two are compared together
+  .reduce((out, s) => {
+    const key = ['Open work', 'Finished work'].includes(s.name) ? 'Work' : s.name;
+    const at = out.find(o => o.name === key);
+    if (at) at.more += s.more; else out.push({ name: key, more: s.more });
+    return out;
+  }, []).filter(s => s.more > 0);
+
+/** Which typed texts still mention one of these claim numbers. texts = [{ ref, text }] → unique refs. Very short numbers are skipped. */
+export function textsWith(numbers, texts) {
+  const list = [...new Set(numbers.map(n => String(n ?? '').trim().toUpperCase()).filter(n => n.length >= 4))];
+  return [...new Set(texts.filter(t => { const up = String(t.text ?? '').toUpperCase(); return up && list.some(n => up.includes(n)); }).map(t => t.ref))];
+}
+
+/** The proof page: [{ head } | { label, value } | { note }]. Says only what was done. nameOf(emp_id) → name, day(value) → text. */
+export function proofLines(h, { company, nameOf, day }) {
+  const counts = c => Object.entries(c ?? {}).filter(([, n]) => n > 0).map(([k, n]) => `${k}: ${n}`).join(', ') || 'No records';
+  const out = [
+    { label: 'Client', value: h.client_name }, { label: 'Prepared by', value: company },
+    { head: 'Data handed over' },
+    { label: 'File made', value: h.file_on ? `${day(h.file_on)} by ${nameOf(h.file_by)}` : 'Not recorded' },
+    { label: 'Records in the file', value: counts(h.file_counts) },
+    { label: 'Sent', value: h.sent_on ? `${day(h.sent_on)}, ${SENT_METHODS.find(m => m.value === h.sent_method)?.label ?? ''}` : 'Not recorded' },
+    { label: 'Receipt confirmed', value: h.confirmed_on ? `${day(h.confirmed_on)} by ${h.received_by}` : 'Not confirmed yet' },
+    { head: 'Close-out in Helix Hub' },
+    { label: 'Client closed', value: h.closed_at ? `${day(h.closed_at)} by ${nameOf(h.closed_by)}` : 'Not closed yet' },
+    { label: 'Claim details wiped', value: h.wiped_at ? `${day(h.wiped_at)} by ${nameOf(h.wiped_by)}` : 'Not wiped yet' },
+  ];
+  if (h.wiped_at) {
+    out.push({ label: 'Records wiped', value: counts(h.wiped_counts) });
+    out.push({ note: 'Wiped means the claim number and service date fields were emptied on this client’s records in Helix Hub. This can’t be undone. Statuses, other dates, dollar amounts and totals were kept.' });
+    if (h.text_refs?.length) out.push({ note: `When the fields were wiped, ${h.text_refs.length} record${h.text_refs.length === 1 ? '' : 's'} still mentioned a claim number in typed text.` });
+  }
+  out.push({ note: 'This page covers Helix Hub only. It doesn’t cover files already downloaded or sent, database backups, Work Allocation lists, or records saved without a client.' });
+  return out;
+}

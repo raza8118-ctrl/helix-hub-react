@@ -13,7 +13,7 @@ const fmtDate = d => new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { w
 export default function HandoverInbox({ user, ctx, people, names, handovers, showReaders, onChanged }) {
   const [busy, setBusy] = useState(false);
   const [escalating, setEscalating] = useState(null);   // handover item
-  const clientName = id => ctx.clients.find(c => c.id === id)?.name;
+  const clientName = id => (ctx.allClients ?? ctx.clients).find(c => c.id === id)?.name;
   const payerName = id => ctx.payers.find(p => p.id === id)?.name;
 
   async function run(fn) { setBusy(true); await fn(); setBusy(false); onChanged(); }

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { canHandover, loadHandoverClients, loadHandover, downloadHandover } from '../../lib/clientHandover';
+import ClientCloseout from './ClientCloseout';
+import { canHandover, loadHandoverClients, loadHandover, loadCloseout, noteFileMade, downloadHandover } from '../../lib/clientHandover';
 import { removedCount } from '../../lib/clientHandoverCore';
 import { confirmDialog, alertDialog } from '../../components/shared/Dialog';
 import { Card, Table, Button, Notice, EmptyState } from '../../components/ui';
@@ -16,7 +17,7 @@ const ABOUT = {
 
 /**
  * 📤 Client Handover (roadmap 11.3 Stage 1): one Excel file with everything Helix Hub holds for a client who is leaving.
- * Admins only by default. Reading only: closing the client and wiping claim details is Stage 2.
+ * Admins only by default. The steps to close the client out are in ClientCloseout.jsx (Stage 2).
  */
 export default function ClientHandover({ user }) {
   const allowed = canHandover(user);
@@ -32,10 +33,10 @@ export default function ClientHandover({ user }) {
     let alive = true;
     if (allowed) loadHandoverClients().then(c => { if (alive) setClients(c); });
     return () => { alive = false; };
-  }, [allowed]);
+  }, [allowed, attempt]);
   useEffect(() => {
     let alive = true;
-    if (client) loadHandover(client, user).then(d => { if (alive) setData({ ...d, attempt }); });
+    if (client) Promise.all([loadHandover(client, user), loadCloseout(client.id)]).then(([d, closeout]) => { if (alive) setData({ ...d, closeout, attempt }); });
     return () => { alive = false; };
   }, [client, user, attempt]);
 
@@ -54,6 +55,8 @@ export default function ClientHandover({ user }) {
     try {
       await downloadHandover(client, ready, user);
       setSaved(client.id);
+      if (!await noteFileMade(client, ready.sheets, user)) await alertDialog({ title: 'File made, but not noted', tone: 'warning', message: 'The file was saved on this computer, but step 1 below could not be marked. Please download it again.' });
+      setAttempt(a => a + 1);
     } catch {
       await alertDialog({ title: 'File not made', tone: 'warning', message: 'The Excel file could not be made. Please try again.' });
     }
@@ -63,7 +66,7 @@ export default function ClientHandover({ user }) {
   return (
     <div className="ui-page" style={{ display: 'grid', gap: 16, gridTemplateColumns: 'minmax(0, 1fr)' }}>
       <div className="card" style={{ margin: 0 }}>
-        <div className="text-muted" style={{ marginBottom: 10 }}>One Excel file with everything Helix Hub holds for a client who is leaving. Nothing is changed or removed here.</div>
+        <div className="text-muted" style={{ marginBottom: 10 }}>One Excel file with everything Helix Hub holds for a client who is leaving. Making the file changes nothing.</div>
         <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           <select value={clientId} onChange={e => { setClientId(e.target.value); setSaved(null); }} aria-label="Client" disabled={!clients}>
             <option value="">Choose a client…</option>
@@ -107,6 +110,9 @@ export default function ClientHandover({ user }) {
               {ready.unlinked.map(u => <li key={u.label}>{u.label} with no client chosen: {u.count.toLocaleString()}</li>)}
             </ul>
           </Card>
+          {ready.closeout === undefined && <Notice tone="warn" icon="⚠">Closing a client out isn’t set up yet. An admin needs to run the database update <b>20261230_client_handovers.sql</b> in Supabase.</Notice>}
+          {ready.closeout?.error && <Notice tone="bad" icon="⚠">The close-out steps could not be loaded. Please refresh.</Notice>}
+          {ready.closeout !== undefined && !ready.closeout?.error && <ClientCloseout key={`${client.id}-${attempt}`} client={client} row={ready.closeout} sheets={ready.sheets} user={user} onChanged={() => setAttempt(a => a + 1)} />}
           <p className="text-sm text-muted">Left out on purpose: staff names, QA scores, the audit log, internal escalation notes, and anything shared by all clients. SOP pictures and documents are listed by name only. The 835 files and patient details were never saved.</p>
         </>
       )}

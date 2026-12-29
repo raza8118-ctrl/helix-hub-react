@@ -52,7 +52,7 @@ export default function DenialTrends({ ctx, codes, user }) {
     return () => { alive = false; };
   }, [range, from, to, clientId, payerId, user]);
 
-  const t = useMemo(() => (claims ? denialTrends(claims, { payers: ctx.payers, clients: ctx.clients, codes }) : null), [claims, ctx.payers, ctx.clients, codes]);
+  const t = useMemo(() => (claims ? denialTrends(claims, { payers: ctx.payers, clients: ctx.allClients ?? ctx.clients, codes }) : null), [claims, ctx.payers, ctx.allClients, ctx.clients, codes]);
 
   async function exportExcel() {
     const XLSX = await import('xlsx');

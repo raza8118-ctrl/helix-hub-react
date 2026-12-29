@@ -48,7 +48,7 @@ export default function SmartWorklist({ user }) {
       if (lists) {
         const openIds = lists.filter(w => !w.cleared_at).map(w => w.id);
         const mine = await loadItems({ worklistIds: openIds, assignedTo: empId });
-        if (alive) setMyItems(mine);
+        if (alive) setMyItems(mine.filter(i => !i.cleared));   // details wiped (closed client): nothing left to work
       }
     })();
     return () => { alive = false; };

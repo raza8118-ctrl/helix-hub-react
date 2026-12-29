@@ -14,7 +14,7 @@ const fmtTime = d => new Date(d).toLocaleString(undefined, { month: 'short', day
  */
 export default function RtpMonitor({ items, uploads, ctx, people, names, user, onChanged }) {
   const [uploading, setUploading] = useState(false);
-  const clientName = id => ctx.clients.find(c => c.id === id)?.name ?? '—';
+  const clientName = id => (ctx.allClients ?? ctx.clients).find(c => c.id === id)?.name ?? '—';
   const latest = useMemo(() => {
     const by = {};
     for (const u of uploads) if (!by[u.client_id]) by[u.client_id] = u;   // uploads are newest first

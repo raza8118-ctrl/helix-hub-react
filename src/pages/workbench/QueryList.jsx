@@ -114,7 +114,7 @@ export default function QueryList({ mode, initialQuery = '', queries, ctx, peopl
   const [busy, setBusy] = useState(false);
   const [historyKey, setHistoryKey] = useState(0);
 
-  const clientName = id => ctx.clients.find(c => c.id === id)?.name ?? '—';
+  const clientName = id => (ctx.allClients ?? ctx.clients).find(c => c.id === id)?.name ?? '—';
   const list = useMemo(() => {
     const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const rows = queries.filter(q => {

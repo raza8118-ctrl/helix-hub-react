@@ -30,7 +30,7 @@ export default function CredEnrollments({ data, ctx, user, canEdit, onOpen, onCh
     const XLSX = await import('xlsx');
     const sheet = XLSX.utils.json_to_sheet(rows.map(p => ({
       Provider: p.name, Kind: labelOf(KINDS, p.kind), Type: labelOf(PROVIDER_TYPES, p.provider_type), NPI: p.npi ?? '',
-      Client: ctx.clients.find(c => c.id === p.client_id)?.name ?? '',
+      Client: (ctx.allClients ?? ctx.clients).find(c => c.id === p.client_id)?.name ?? '',
       ...Object.fromEntries(payerIds.map(id => { const e = at(p.id, id); return [payerName(id), e ? statusOf(e.status).label : '']; })),
     })));
     const wb = XLSX.utils.book_new();

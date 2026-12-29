@@ -96,7 +96,7 @@ export default function Followups({ user, ctx, people, canManage }) {
   }, [canManage, peopleIds, reloadKey]);
 
   const payerName = f => f.payer_name ?? ctx.payers.find(p => p.id === f.payer_id)?.name ?? 'No payer';
-  const clientName = id => ctx.clients.find(c => c.id === id)?.name ?? '';
+  const clientName = id => (ctx.allClients ?? ctx.clients).find(c => c.id === id)?.name ?? '';
   const counts = Object.fromEntries(BUCKETS.map(b => [b.value, (items ?? []).filter(f => bucketOf(f.due) === b.value).length]));
 
   async function done(f, as) { if (await markDone(f, user, as)) reload(); }

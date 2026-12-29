@@ -29,7 +29,7 @@ export default function HandoverOverview({ people, escalations, ctx, names }) {
   const summary = useMemo(() => escSummary(scoped), [scoped]);
   const submittedBy = useMemo(() => new Set((handovers ?? []).map(h => `${h.emp_id}|${h.shift_date}`)), [handovers]);
   const untaken = (handovers ?? []).flatMap(h => h.items.filter(i => i.status === 'open').map(i => ({ ...i, h })));
-  const clientName = id => ctx.clients.find(c => c.id === id)?.name;
+  const clientName = id => (ctx.allClients ?? ctx.clients).find(c => c.id === id)?.name;
   const teams = [...new Set(people.map(p => p.team ?? 'No team'))].sort();
 
   async function exportExcel() {

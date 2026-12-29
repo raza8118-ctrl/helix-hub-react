@@ -129,7 +129,7 @@ export default function NoticeBoard({ user }) {
             const sop = n.sop_id ? ctx.sops.find(s => s.id === n.sop_id) : null;
             const payer = n.payer_id ? ctx.payers.find(p => p.id === n.payer_id) : null;
             const update = n.payer_update_id ? updates.find(u => u.id === n.payer_update_id) : null;
-            const client = n.client_id ? ctx.clients.find(c => c.id === n.client_id) : null;
+            const client = n.client_id ? (ctx.allClients ?? ctx.clients).find(c => c.id === n.client_id) : null;
             const mayManage = poster && (['admin', 'manager'].includes(user.role) || n.posted_by === user.emp_id);
             const showReaders = n.must_read && (['admin', 'manager', 'supervisor'].includes(user.role) || n.posted_by === user.emp_id);
             return (
