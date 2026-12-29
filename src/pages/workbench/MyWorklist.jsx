@@ -1,8 +1,12 @@
-import { useState, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { BANDS, ITEM_STATUSES, isDone, prioritise, updateItem } from '../../lib/worklist';
 import { startClaimNote } from '../../lib/claimNotes';
 import { today } from '../../lib/helpers';
 import { fmtUS } from '../../lib/deadlines';
+import { trackedItems } from '../../lib/appealTracker';
+import { appealRef, fromWorklist, statusOf } from '../../lib/appealTrackerCore';
+import { setRecord } from '../../lib/navigate';
+import TrackAppeal from './TrackAppeal';
 import CopyButton from '../../components/shared/CopyButton';
 
 const usd = n => (n == null ? '' : '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
@@ -12,11 +16,21 @@ const PAGE = 100;
  * My worklist (roadmap 6.4): the claims assigned to me, highest priority first, follow-ups due / overdue on top.
  * Setting a status (other than “Not worked yet”) counts the claim as worked today for the Daily Report suggestion.
  */
-export default function MyWorklist({ user, worklists, items, onItemChanged }) {
+export default function MyWorklist({ user, worklists, items, ctx, onItemChanged }) {
   const [showDone, setShowDone] = useState(false);
   const [listF, setListF] = useState('ALL');
   const [limit, setLimit] = useState(PAGE);
   const [saving, setSaving] = useState(null);
+
+  const [tracking, setTracking] = useState(null);         // 11.2: the claim being added to the Appeal Tracker
+  const [tracked, setTracked] = useState({});             // { item id: { id, status } }
+  const itemKey = items.map(i => i.id).join(',');
+  useEffect(() => {
+    let alive = true;
+    if (itemKey) trackedItems(itemKey.split(',').map(Number)).then(t => { if (alive) setTracked(t); });
+    return () => { alive = false; };
+  }, [itemKey]);
+  const openAppeal = id => { setRecord('wb_appealtrack', { id }); window.dispatchEvent(new CustomEvent('helix:open-tab', { detail: 'wb_appealtrack' })); };
 
   const byList = useMemo(() => Object.fromEntries(worklists.map(w => [w.id, w])), [worklists]);
   // Priority is worked out per worklist (each has its own weights / priority payers), then merged
@@ -87,12 +101,19 @@ export default function MyWorklist({ user, worklists, items, onItemChanged }) {
                 <input type="date" value={i.follow_up ?? ''} disabled={saving === i.id} onChange={e => change(i, { follow_up: e.target.value || null })} />
               </label>
               <button className="btn-sm" onClick={() => startClaimNote({ client_id: i.client_id, payer_id: i.payer_id })}>📝 Write note</button>
+              {tracked[i.id]
+                ? <button className="btn-sm" onClick={() => openAppeal(tracked[i.id].id)}>⚖️ {appealRef(tracked[i.id].id)} · {statusOf(tracked[i.id].status).label}</button>
+                : i.claim_number && !isDone(i.status) && <button className="btn-sm" onClick={() => setTracking(i)}>⚖️ Track this appeal</button>}
               {saving === i.id && <span className="text-sm text-muted">Saving…</span>}
             </div>
           </div>
         );
       })}
       {shown.length > limit && <button className="btn-sm" onClick={() => setLimit(l => l + PAGE)}>Show more ({shown.length - limit} left)</button>}
+      {tracking && (
+        <TrackAppeal start={fromWorklist(tracking)} ctx={ctx} user={user} onClose={() => setTracking(null)}
+          onSaved={a => { setTracked(t => ({ ...t, [tracking.id]: a })); setTracking(null); }} />
+      )}
     </div>
   );
 }

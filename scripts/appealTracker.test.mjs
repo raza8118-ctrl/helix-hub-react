@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  sendBy, nextDate, inView, claimProblem, readCodes, checkAppeal, cleanAppeal, undoStep, canGoNextLevel, nextLevel, visibleTo, plusDays,
+  sendBy, nextDate, inView, claimProblem, readCodes, checkAppeal, cleanAppeal, undoStep, canGoNextLevel, nextLevel, visibleTo, plusDays, viewOf, fromWorklist, fromBuilder,
 } from '../src/lib/appealTrackerCore.js';
 
 const T = '2026-12-28';
@@ -80,6 +80,16 @@ test('undo and next level', () => {
   assert.equal(canGoNextLevel(lost, [lost, { previous_id: 8, active: true }]), false);
   assert.equal(canGoNextLevel(lost, [lost, { previous_id: 8, active: false }]), true);
   assert.equal(canGoNextLevel({ ...lost, status: 'won' }, []), false);
+});
+
+test('track this appeal: only what is allowed is carried over', () => {
+  const w = fromWorklist({ id: 9, client_id: 1, payer_id: 2, payer_name: 'P', claim_number: 'T1', denial_code: 'CO-50 N290', balance: 900, denial_date: '2026-12-16', dos_from: '2026-11-03', dos_to: '2026-11-04' });
+  assert.deepEqual(w, { client_id: 1, payer_id: 2, payer_name: null, claim_number: 'T1', denial_code: 'CO-50 N290', amount: 900, denial_date: '2026-12-16', worklist_item_id: 9 });
+  assert.deepEqual([fromWorklist({ id: 1, payer_name: 'X', balance: 0, denial_code: 'see notes' })].map(x => [x.payer_name, x.amount, x.denial_code, x.claim_number]), [['X', '', '', '']]);
+  const form = { client_id: '1', payer_id: '2', claim_number: ' T2 ', codes: 'co197', level: 'recon', denial_date: '2026-12-01', patient_name: 'FAKE NAME', member_id: 'FAKEID', patient_dob: '1940-01-01', dos_from: '2026-11-03', disagree: 'FAKE TEXT' };
+  assert.deepEqual(fromBuilder(form), { client_id: 1, payer_id: 2, claim_number: 'T2', denial_code: 'CO-197', level: 'recon', denial_date: '2026-12-01' });
+  assert.equal(fromBuilder({ ...form, level: 'corrected' }), null);
+  assert.deepEqual([viewOf(base), viewOf(sent), viewOf({ status: 'won' })], ['send', 'waiting', 'finished']);
 });
 
 test('who sees what', () => {

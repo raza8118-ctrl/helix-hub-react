@@ -5,10 +5,12 @@ import { db, S } from './supabase';
 import { logAudit } from './audit';
 import { hasAccess } from './access';
 import { addDays, today } from './helpers';
-import { checkAppeal, cleanAppeal, isFinished } from './appealTrackerCore';
+import { checkAppeal, claimProblem, cleanAppeal, isFinished } from './appealTrackerCore';
 
 export const APPEAL_CLEAR_AFTER_DAYS = 90;
 const now = () => new Date().toISOString();
+const changed = () => window.dispatchEvent(new Event('helix:followups-changed'));   // decisions due are in the sidebar count
+const OPEN = ['to_send', 'sent', 'received'];
 
 /** Sees and assigns other people's appeals (supervisors: their own team). Everyone works their own. */
 export const canManageAppeals = user => hasAccess(user, 'appeals_manage');
@@ -36,9 +38,10 @@ export async function saveAppeal(appeal, before, user) {
   const row = { ...cleanAppeal(appeal), updated_by: user.emp_id, updated_at: now() };
   row.closed_at = isFinished(row) ? before?.closed_at ?? now() : null;
   if (!before) {
-    const rows = await S.set('appeals', { ...row, previous_id: appeal.previous_id ?? null, created_by: user.emp_id });
+    const rows = await S.set('appeals', { ...row, previous_id: appeal.previous_id ?? null, worklist_item_id: appeal.worklist_item_id ?? null, created_by: user.emp_id });
     if (!rows?.length) return { error: appeal.previous_id ? 'Not saved. The next level may already have been started.' : 'Not saved. Please try again.' };
-    logAudit({ actor: user, action: 'appeal_add', entityType: 'appeal', entityId: rows[0].id, details: { level: row.level, status: row.status, next_level: !!appeal.previous_id } });
+    logAudit({ actor: user, action: 'appeal_add', entityType: 'appeal', entityId: rows[0].id, details: { level: row.level, status: row.status, next_level: !!appeal.previous_id, from_worklist: !!appeal.worklist_item_id } });
+    changed();
     return { row: rows[0] };
   }
   const rows = await S.update('appeals', row, { id: before.id, updated_at: before.updated_at });
@@ -46,7 +49,24 @@ export async function saveAppeal(appeal, before, user) {
   if (!rows.length) return { error: 'Someone else changed this appeal. Close this window, check it, then try again.' };
   const moved = before.status !== row.status, given = before.owner_emp_id !== row.owner_emp_id;
   logAudit({ actor: user, action: moved ? 'appeal_status' : given ? 'appeal_assign' : 'appeal_edit', entityType: 'appeal', entityId: before.id, details: moved ? { from: before.status, to: row.status } : given ? { to: row.owner_emp_id } : null });
+  changed();
   return { row: rows[0] };
+}
+
+/** Open appeals for this claim number, anyone's (to warn before adding it twice). → [{ id, status, owner_emp_id }] */
+export async function openAppealsFor(claimNumber, exceptId = null) {
+  const claim = String(claimNumber ?? '').trim();
+  if (!claim || claimProblem(claim)) return [];
+  const { data } = await db('appeals').select('id,status,owner_emp_id').eq('active', true).in('status', OPEN).ilike('claim_number', claim).limit(5);
+  return (data ?? []).filter(a => a.id !== exceptId);
+}
+
+/** The latest appeal made from each worklist claim: { worklist_item_id: { id, status } }. */
+export async function trackedItems(itemIds) {
+  const chunks = [];
+  for (let i = 0; i < itemIds.length; i += 200) chunks.push(itemIds.slice(i, i + 200));
+  const got = await Promise.all(chunks.map(ids => db('appeals').select('id,status,worklist_item_id').eq('active', true).in('worklist_item_id', ids).order('id')));
+  return Object.fromEntries(got.flatMap(r => r.data ?? []).map(a => [a.worklist_item_id, a]));
 }
 
 /** Added by mistake → inactive (or back). Nothing is deleted; the 90 days for the claim number start here too. */
@@ -54,6 +74,7 @@ export async function setAppealActive(a, active, user) {
   const rows = await S.update('appeals', { active, closed_at: !active ? a.closed_at ?? now() : isFinished(a) ? a.closed_at : null, updated_by: user.emp_id, updated_at: now() }, { id: a.id, updated_at: a.updated_at });
   if (!rows?.length) return false;
   logAudit({ actor: user, action: active ? 'appeal_activate' : 'appeal_deactivate', entityType: 'appeal', entityId: a.id });
+  changed();
   return true;
 }
 

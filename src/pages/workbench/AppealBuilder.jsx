@@ -15,7 +15,10 @@ import { loadTemplates } from '../../lib/appealTemplates';
 import SopPage from './SopPage';
 import PayerCard from './PayerCard';
 import { confirmDialog } from '../../components/shared/Dialog';
-import { PageHeader, Card, Button, Tabs, Notice, EmptyState } from '../../components/ui';
+import TrackAppeal from './TrackAppeal';
+import { appealRef, fromBuilder } from '../../lib/appealTrackerCore';
+import { setRecord } from '../../lib/navigate';
+import { PageHeader, Card, Button, LinkButton, Tabs, Notice, EmptyState } from '../../components/ui';
 
 /**
  * ✉️ Appeal Builder (roadmap Phase 5). 5.1 = the appeal form + side panel (deadline, where to send, steps, facts);
@@ -37,6 +40,9 @@ export default function AppealBuilder({ user }) {
   const [payerCard, setPayerCard] = useState(null);
   const [templates, setTemplates] = useState(undefined);   // 5.2: undefined = loading, null = not set up
   const [tab, setTab] = useState('appeal');                // 'appeal' | 'templates'
+  const [tracking, setTracking] = useState(false);         // 11.2: the “Track this appeal” window
+  const [trackedId, setTrackedId] = useState(null);
+  const trackStart = fromBuilder(form);
   const canManageTemplates = hasAccess(user, 'appeal_templates');
 
   const reloadTemplates = () => loadTemplates().then(setTemplates);
@@ -77,6 +83,7 @@ export default function AppealBuilder({ user }) {
       title: 'Clear the appeal form?', message: 'Everything typed here is removed from this computer.', confirmText: 'Clear', tone: 'warning',
     })) return;
     clearAppealDraft();
+    setTrackedId(null);
     setForm(emptyAppeal());
   }
 
@@ -142,6 +149,21 @@ export default function AppealBuilder({ user }) {
           </div>
           <AppealLetter form={form} set={set} effectiveType={effectiveType} client={client} payer={payer}
             matched={matched} templates={templates} user={user} />
+          <Card title="Track this appeal" icon="⚖️" subtitle="Follow it from sent to won or lost. Only the claim number, codes, level, denial date, client and payer are taken from this page, never patient details.">
+            {trackedId && (
+              <Notice tone="good" icon="✓">
+                {appealRef(trackedId)} is in the Appeal Tracker.{' '}
+                <LinkButton onClick={() => { setRecord('wb_appealtrack', { id: trackedId }); window.dispatchEvent(new CustomEvent('helix:open-tab', { detail: 'wb_appealtrack' })); }}>Open it</LinkButton>
+              </Notice>
+            )}
+            {trackStart
+              ? <div><Button size="sm" onClick={() => setTracking(true)}>⚖️ Track this appeal</Button></div>
+              : <p className="text-sm text-muted">Corrected claims aren’t appeals, so they aren’t tracked. Choose an appeal level to track one.</p>}
+          </Card>
+          {tracking && trackStart && (
+            <TrackAppeal start={trackStart} ctx={ctx} user={user} onClose={() => setTracking(false)}
+              onSaved={a => { setTracking(false); setTrackedId(a.id); }} />
+          )}
         </>
       )}
     </div>

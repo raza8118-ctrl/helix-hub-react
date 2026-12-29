@@ -5,6 +5,7 @@ import { logAudit } from './audit';
 import { addDays, today, isWknd } from './helpers';
 import { daysBetween } from './deadlines';
 import { isDone, updateItem } from './worklist';
+import { saveAppeal } from './appealTracker';
 
 export const CLEAR_REMINDERS_AFTER = 90;
 export const REMINDER_ACTIONS = [
@@ -58,14 +59,19 @@ export async function followupsReady() {
   return !error;
 }
 
+/** Sent appeals still waiting for a decision (an error just means the Appeal Tracker isn't set up). */
+const waitingAppeals = columns => db('appeals').select(columns).eq('active', true).in('status', ['sent', 'received']).not('decision_due', 'is', null);
+
 /**
- * Everything one person has to follow up: open reminders + worklist claims with a follow-up date that aren't finished.
- * Returns [{ key, kind: 'reminder' | 'worklist', due, payer_id, payer_name, client_id, claim_number, what, row }].
+ * Everything one person has to follow up: open reminders + worklist claims with a follow-up date that aren't finished +
+ * decisions expected on their sent appeals (11.2).
+ * Returns [{ key, kind: 'reminder' | 'worklist' | 'appeal', due, payer_id, payer_name, client_id, claim_number, what, row }].
  */
 export async function loadMyFollowups(empId) {
-  const [rem, wl] = await Promise.all([
+  const [rem, wl, ap] = await Promise.all([
     db('followups').select('*').eq('emp_id', empId).eq('status', 'open'),
     db('worklist_items').select('*').eq('assigned_to', empId).eq('active', true).eq('cleared', false).not('follow_up', 'is', null),
+    waitingAppeals('*').eq('owner_emp_id', empId),
   ]);
   const out = [];
   for (const r of rem.error ? [] : rem.data ?? []) {
@@ -77,19 +83,25 @@ export async function loadMyFollowups(empId) {
     out.push({ key: `w${i.id}`, kind: 'worklist', due: i.follow_up, payer_id: i.payer_id, payer_name: i.payer_name, client_id: i.client_id,
       claim_number: i.claim_number, what: 'Worklist follow-up', row: i });
   }
+  for (const a of ap.error ? [] : ap.data ?? []) {
+    out.push({ key: `a${a.id}`, kind: 'appeal', due: a.decision_due, payer_id: a.payer_id, payer_name: a.payer_name, client_id: a.client_id,
+      claim_number: a.claim_number, what: 'Appeal decision due', row: a });
+  }
   return out.sort((a, b) => a.due.localeCompare(b.due));
 }
 
 /** How many follow-ups are due (today or earlier) and overdue — for the sidebar badge and the sign-in pop-up. */
 export async function dueCounts(empId) {
   const day = today();
-  const [rem, wl] = await Promise.all([
+  const [rem, wl, ap] = await Promise.all([
     db('followups').select('due_date').eq('emp_id', empId).eq('status', 'open').lte('due_date', day),
     db('worklist_items').select('follow_up,status').eq('assigned_to', empId).eq('active', true).eq('cleared', false).lte('follow_up', day),
+    waitingAppeals('decision_due').eq('owner_emp_id', empId).lte('decision_due', day),
   ]);
   const dates = [
     ...(rem.error ? [] : rem.data ?? []).map(r => r.due_date),
     ...(wl.error ? [] : wl.data ?? []).filter(i => !isDone(i.status)).map(i => i.follow_up),
+    ...(ap.error ? [] : ap.data ?? []).map(a => a.decision_due),
   ];
   return { due: dates.length, overdue: dates.filter(d => d < day).length };
 }
@@ -110,6 +122,7 @@ export async function addReminder({ empId, clientId, payerId, claimNumber, actio
 /** Done: a reminder is closed; a worklist claim gets the chosen worklist status (counts as worked today). */
 export async function markDone(f, user, worklistStatus = 'followup') {
   let ok;
+  if (f.kind === 'appeal') return false;               // the decision is recorded in the Appeal Tracker
   if (f.kind === 'reminder') {
     ok = await S.update('followups', { status: 'done', done_at: now(), updated_by: user.emp_id, updated_at: now() }, { id: f.row.id });
     if (ok) logAudit({ actor: user, action: 'followup_done', entityType: 'followup', entityId: f.row.id });
@@ -122,6 +135,7 @@ export async function markDone(f, user, worklistStatus = 'followup') {
 
 export async function snooze(f, date, user) {
   let ok;
+  if (f.kind === 'appeal') return !(await saveAppeal({ ...f.row, decision_due: date }, f.row, user)).error;   // moves the expected decision
   if (f.kind === 'reminder') {
     ok = await S.update('followups', { due_date: date, snoozed_count: (f.row.snoozed_count ?? 0) + 1, updated_by: user.emp_id, updated_at: now() }, { id: f.row.id });
   } else {
@@ -151,9 +165,10 @@ export async function teamCounts(empIds) {
   if (!empIds.length) return {};
   const day = today();
   const start = new Date(`${day}T00:00:00`).toISOString();
-  const [rem, wl] = await Promise.all([
+  const [rem, wl, ap] = await Promise.all([
     db('followups').select('emp_id,status,due_date,done_at').in('emp_id', empIds).or(`status.eq.open,done_at.gte.${start}`),
     db('worklist_items').select('assigned_to,follow_up,status').in('assigned_to', empIds).eq('active', true).eq('cleared', false).lte('follow_up', day),
+    waitingAppeals('owner_emp_id,decision_due').in('owner_emp_id', empIds).lte('decision_due', day),
   ]);
   const out = Object.fromEntries(empIds.map(e => [e, { overdue: 0, today: 0, doneToday: 0 }]));
   for (const r of rem.error ? [] : rem.data ?? []) {
@@ -167,6 +182,10 @@ export async function teamCounts(empIds) {
     const c = out[i.assigned_to];
     if (!c || isDone(i.status)) continue;
     if (i.follow_up < day) c.overdue++; else c.today++;
+  }
+  for (const a of ap.error ? [] : ap.data ?? []) {
+    const c = out[a.owner_emp_id];
+    if (c) { if (a.decision_due < day) c.overdue++; else c.today++; }
   }
   return out;
 }

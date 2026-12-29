@@ -7,9 +7,13 @@ import {
 import { ITEM_STATUSES } from '../../lib/worklist';
 import { startClaimNote } from '../../lib/claimNotes';
 import { fmtUS } from '../../lib/deadlines';
+import { appealRef } from '../../lib/appealTrackerCore';
+import { setRecord } from '../../lib/navigate';
 import ReminderModal from './ReminderModal';
 import CopyButton from '../../components/shared/CopyButton';
 
+const openAppeal = id => { setRecord('wb_appealtrack', { id }); window.dispatchEvent(new CustomEvent('helix:open-tab', { detail: 'wb_appealtrack' })); };
+const KINDS = { worklist: ['badge-blue', '📋 Worklist'], reminder: ['badge-gray', '⏰ Reminder'], appeal: ['badge-purple', '⚖️ Appeal'] };
 const cell = { padding: '4px 6px', borderBottom: '1px solid var(--border)' };
 
 /** One follow-up line: what, claim #, client, due date and the actions (done / snooze / note). */
@@ -19,8 +23,9 @@ function FollowupRow({ f, clientName, onDone, onSnooze }) {
   const options = snoozeOptions();
   return (
     <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center', padding: '6px 0', borderTop: '1px solid var(--border)' }}>
-      <span className={`badge ${f.kind === 'worklist' ? 'badge-blue' : 'badge-gray'}`}>{f.kind === 'worklist' ? '📋 Worklist' : '⏰ Reminder'}</span>
+      <span className={`badge ${KINDS[f.kind][0]}`}>{KINDS[f.kind][1]}</span>
       <span className="bold">{f.what}</span>
+      {f.kind === 'appeal' && <span className="text-sm text-muted">{appealRef(f.row.id)}</span>}
       {f.claim_number && <span>Claim {f.claim_number} <CopyButton value={f.claim_number} /></span>}
       {clientName && <span className="text-sm text-muted">{clientName}</span>}
       <span className="text-sm" style={{ color: bucketOf(f.due) === 'overdue' ? 'var(--danger)' : undefined }}>due {fmtUS(f.due)}</span>
@@ -30,8 +35,10 @@ function FollowupRow({ f, clientName, onDone, onSnooze }) {
             {ITEM_STATUSES.filter(s => s.value !== 'new').map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
           </select>
         )}
-        <button className="btn-sm" onClick={() => onDone(f, doneAs)}>✓ Done</button>
-        <select value={snoozeTo} onChange={e => { const v = e.target.value; setSnoozeTo(''); if (v) onSnooze(f, v); }} title="Snooze" style={{ maxWidth: 130 }}>
+        {f.kind === 'appeal'
+          ? <button className="btn-sm" onClick={() => openAppeal(f.row.id)}>⚖️ Open appeal</button>
+          : <button className="btn-sm" onClick={() => onDone(f, doneAs)}>✓ Done</button>}
+        <select value={snoozeTo} onChange={e => { const v = e.target.value; setSnoozeTo(''); if (v) onSnooze(f, v); }} title={f.kind === 'appeal' ? 'Moves the expected decision date' : 'Snooze'} style={{ maxWidth: 130 }}>
           <option value="">💤 Snooze…</option>
           {options.map(o => <option key={o.label} value={o.date}>{o.label}</option>)}
         </select>
@@ -43,7 +50,7 @@ function FollowupRow({ f, clientName, onDone, onSnooze }) {
 }
 
 /**
- * ⏰ Follow-ups (roadmap 6.5): my worklist follow-up dates + personal reminders, by date or grouped by payer,
+ * ⏰ Follow-ups (roadmap 6.5): my worklist follow-up dates + personal reminders + decisions due on my appeals (11.2), by date or grouped by payer,
  * with done / snooze / write note; team overview for people who manage worklists. No free text, no patient details.
  */
 export default function Followups({ user, ctx, people, canManage }) {

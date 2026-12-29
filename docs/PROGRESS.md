@@ -23,7 +23,7 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 
 ## ▶ Current step
 
-**11.2 Appeal Tracker (PO "Go" 2026-12-28) — Stage 1 BUILT, waiting for PO approval.** Stops for approval after each stage.
+**11.2 Appeal Tracker (PO "Go" 2026-12-28) — Stage 1 APPROVED (PO "Approved, start Stage 2"), Stage 2 IN PROGRESS.** Stops for approval after each stage.
 - **Stage 1 result (2026-12-28):** migration 61 20261229_appeals.sql run 2026-12-28 (PO "Yes, run it") for 3Gen, Test Co and Master Library; company
   rule checked. Page AppealTracker.jsx + AppealEditor.jsx; lib/appealTracker.js (database), lib/appealTrackerCore.js (rules, 7 tests in
   scripts/appealTracker.test.mjs). New access "Manage appeals" (admin, manager, supervisor). Extras: Undo, "Mistake" (inactive, bring back),

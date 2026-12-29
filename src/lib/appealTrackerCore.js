@@ -173,6 +173,29 @@ export const nextLevel = a => ({
   denial_date: a.decided_on, send_by: '', status: 'to_send', owner_emp_id: a.owner_emp_id,
 });
 
+/** Which list an appeal is in (for opening the tracker on it). */
+export const viewOf = a => (isFinished(a) ? 'finished' : a.status === 'to_send' ? 'send' : 'waiting');
+
+// ── "Track this appeal" (Stage 2) ──────────────────────────────────────────
+
+const codesOrBlank = v => readCodes(v).text ?? '';
+
+/** A worklist claim → what is known for a new appeal. */
+export const fromWorklist = i => ({
+  client_id: i.client_id ?? '', payer_id: i.payer_id ?? null, payer_name: i.payer_id ? null : i.payer_name ?? null,
+  claim_number: i.claim_number ?? '', denial_code: codesOrBlank(i.denial_code), amount: i.balance > 0 ? i.balance : '',
+  denial_date: i.denial_date ?? '', worklist_item_id: i.id,
+});
+
+/** The Appeal Builder form → a new appeal, or null for a corrected claim. Patient fields are never read. */
+export function fromBuilder(form) {
+  if (!LEVELS.some(l => l.value === form.level)) return null;
+  return {
+    client_id: form.client_id ? Number(form.client_id) : '', payer_id: form.payer_id ? Number(form.payer_id) : null,
+    claim_number: String(form.claim_number ?? '').trim(), denial_code: codesOrBlank(form.codes), level: form.level, denial_date: form.denial_date || '',
+  };
+}
+
 /** What this person may see: admins and managers everything, supervisors their team, everyone their own. */
 export function visibleTo(appeals, user, people, manages) {
   if (manages && user.role !== 'supervisor') return appeals;

@@ -117,7 +117,7 @@ export default function SmartWorklist({ user }) {
           {tab === 'followups' && <Followups user={user} ctx={ctx} people={people} canManage={canManage} />}
 
           {tab === 'mine' && (
-            <MyWorklist user={user} worklists={worklists} items={myItems}
+            <MyWorklist user={user} worklists={worklists} items={myItems} ctx={ctx}
               onItemChanged={row => setMyItems(list => list.map(i => (i.id === row.id ? row : i)))} />
           )}
 

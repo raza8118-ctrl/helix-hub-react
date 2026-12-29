@@ -2,10 +2,10 @@ import { useState, useEffect } from 'react';
 import { loadPayerInfo } from '../../lib/denialSteps';
 import { fmtDue } from '../../lib/deadlines';
 import { today } from '../../lib/helpers';
-import { saveAppeal } from '../../lib/appealTracker';
-import { LEVELS, METHODS, OUTCOMES, DECISION_DAYS, appealRef, isFinished, plusDays, sendBy } from '../../lib/appealTrackerCore';
+import { saveAppeal, openAppealsFor } from '../../lib/appealTracker';
+import { LEVELS, METHODS, OUTCOMES, DECISION_DAYS, appealRef, isFinished, plusDays, sendBy, statusOf } from '../../lib/appealTrackerCore';
 import PayerSearch from '../../components/shared/PayerSearch';
-import { Modal, Field, Notice, Button, LinkButton, FormActions } from '../../components/ui';
+import { Modal, Field, Check, Notice, Button, LinkButton, FormActions } from '../../components/ui';
 
 const row = { gap: 12, flexWrap: 'wrap', alignItems: 'flex-start' };
 const usd = n => Number(n ?? 0).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
@@ -47,7 +47,8 @@ function DecisionFields({ v, set }) {
 }
 
 /**
- * Add or edit an appeal, or start the next level (start = nextLevel(...)). Send-by comes from the Payer Directory until
+ * Add or edit an appeal, or start the next level (start = nextLevel(...)), or one from the worklist / Appeal
+ * Builder (start = what is known). Send-by comes from the Payer Directory until
  * someone types their own date. people = who it can be given to (null = the person can't assign).
  */
 export default function AppealEditor({ item, start, ctx, people, names, user, onClose, onSaved }) {
@@ -75,6 +76,18 @@ export default function AppealEditor({ item, start, ctx, people, names, user, on
   const payer = ctx.payers.find(p => p.id === v.payer_id);
   const clients = ctx.clients;
 
+  // The same claim already has an open appeal → warn (it can still be added)
+  const [twice, setTwice] = useState({ claim: '', list: [] });
+  const claim = String(v.claim_number ?? '').trim();
+  const itemId = item?.id ?? null;
+  useEffect(() => {
+    let alive = true;
+    if (!claim) return undefined;
+    const t = setTimeout(() => openAppealsFor(claim, itemId).then(list => { if (alive) setTwice({ claim, list }); }), 400);
+    return () => { alive = false; clearTimeout(t); };
+  }, [claim, itemId]);
+  const already = twice.claim === claim ? twice.list : [];
+
   const hint = !v.payer_id ? 'Worked out from the payer’s limits'
     : limit?.problem === 'none' ? 'No limit on file for this level. Type the date from the denial letter.'
       : limit?.problem === 'other_start' ? `This payer’s limit counts from the ${limit.from}, which isn’t kept here. Type the date.`
@@ -83,6 +96,10 @@ export default function AppealEditor({ item, start, ctx, people, names, user, on
 
   async function save() {
     setSaving(true);
+    if (!item && !already.length) {
+      const list = await openAppealsFor(claim);            // saved quickly, or someone just added it
+      if (list.length) { setTwice({ claim, list }); setSaving(false); return; }
+    }
     const r = await saveAppeal({ ...v, send_by: by }, item ?? null, user);
     setSaving(false);
     if (r.error) return setError(r.error);
@@ -90,7 +107,7 @@ export default function AppealEditor({ item, start, ctx, people, names, user, on
   }
 
   return (
-    <Modal title={item ? `Edit ${appealRef(item.id)}` : start ? `Next level after ${appealRef(start.previous_id)}` : 'Add an appeal'} onClose={saving ? () => {} : onClose} wide>
+    <Modal title={item ? `Edit ${appealRef(item.id)}` : start?.previous_id ? `Next level after ${appealRef(start.previous_id)}` : start ? 'Track this appeal' : 'Add an appeal'} onClose={saving ? () => {} : onClose} wide>
       <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'minmax(0, 1fr)' }}>
         <div className="row" style={row}>
           <Field label="Client" required style={{ flex: '1 1 220px' }}>
@@ -99,7 +116,7 @@ export default function AppealEditor({ item, start, ctx, people, names, user, on
               {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </Field>
-          <Field label="Payer" required hint={v.payer_id ? null : 'Not listed? It needs to be added to the Payer Directory first.'} style={{ flex: '1 1 260px' }}>
+          <Field label="Payer" required hint={v.payer_id ? null : v.payer_name ? `From the worklist: ${v.payer_name}. It isn’t in the Payer Directory; pick a match if there is one.` : 'Not listed? It needs to be added to the Payer Directory first.'} style={{ flex: '1 1 260px' }}>
             {v.payer_id
               ? <div className="row" style={{ gap: 8, alignItems: 'center', minHeight: 40 }}><b>{payer?.name ?? 'Payer'}</b><LinkButton onClick={() => set({ payer_id: null })}>Change</LinkButton></div>
               : <PayerSearch payers={ctx.payers} onSelect={p => set({ payer_id: p.id, payer_name: null })} />}
@@ -133,7 +150,10 @@ export default function AppealEditor({ item, start, ctx, people, names, user, on
         {limit?.assumed && <Notice tone="warn" icon="⚠">The Payer Directory doesn’t say what this limit counts from, so the denial date is used. Please check it with the payer.</Notice>}
         {limit?.plan && <Notice tone="warn" icon="⚠">This limit is recorded for one of the payer’s plans only. Check that it fits this claim.</Notice>}
 
-        {item?.sent_on && <SentFields v={v} set={set} />}
+        {!item && (
+          <Check checked={v.status === 'sent'} onChange={e => set(e.target.checked ? { status: 'sent' } : { status: 'to_send', sent_on: '', sent_method: '', decision_due: '' })}>It has already been sent</Check>
+        )}
+        {(item?.sent_on || (!item && v.status === 'sent')) && <SentFields v={v} set={set} />}
         {item && ['won', 'partial', 'lost'].includes(item.status) && <DecisionFields v={v} set={set} />}
 
         {people && (
@@ -145,11 +165,16 @@ export default function AppealEditor({ item, start, ctx, people, names, user, on
           </Field>
         )}
         <Notice icon="🔒">Never enter a patient’s name, date of birth or member ID. The claim number is wiped 90 days after the appeal is finished.</Notice>
+        {already.length > 0 && (
+          <Notice tone="warn" icon="⚠">
+            This claim already has an open appeal: {already.map(a => `${appealRef(a.id)} (${statusOf(a.status).label.toLowerCase()}, ${names[a.owner_emp_id] ?? a.owner_emp_id})`).join(', ')}.
+          </Notice>
+        )}
         {error && <Notice tone="bad" icon="⚠">{error}</Notice>}
       </div>
       <FormActions>
         <Button onClick={onClose} disabled={saving}>Cancel</Button>
-        <Button variant="primary" onClick={save} disabled={saving}>{saving ? 'Saving…' : item ? 'Save' : 'Add appeal'}</Button>
+        <Button variant="primary" onClick={save} disabled={saving}>{saving ? 'Saving…' : item ? 'Save' : already.length ? 'Add anyway' : 'Add appeal'}</Button>
       </FormActions>
     </Modal>
   );

@@ -5,8 +5,9 @@ import { fmtUS } from '../../lib/deadlines';
 import { today } from '../../lib/helpers';
 import { canManageAppeals, loadAppeals, clearOldAppeals, saveAppeal, setAppealActive } from '../../lib/appealTracker';
 import {
-  VIEWS, inView, statusOf, levelLabel, methodLabel, appealRef, isFinished, isOverdue, isSoon, nextDate, daysTo, undoStep, canGoNextLevel, nextLevel, visibleTo, teamOf,
+  VIEWS, inView, statusOf, levelLabel, methodLabel, appealRef, isFinished, isOverdue, isSoon, nextDate, daysTo, undoStep, canGoNextLevel, nextLevel, visibleTo, teamOf, viewOf,
 } from '../../lib/appealTrackerCore';
+import { peekRecord, clearRecord } from '../../lib/navigate';
 import AppealEditor, { AppealStep } from './AppealEditor';
 import CopyButton from '../../components/shared/CopyButton';
 import { confirmDialog, alertDialog } from '../../components/shared/Dialog';
@@ -24,8 +25,10 @@ export default function AppealTracker({ user }) {
   const [rows, setRows] = useState(undefined);            // undefined = loading, null = not set up
   const [ctx, setCtx] = useState({ clients: [], payers: [], sops: [] });
   const [people, setPeople] = useState([]);
-  const [view, setView] = useState('send');
-  const [query, setQuery] = useState('');
+  // Opened from a worklist claim, a follow-up or the Appeal Builder: show that appeal, in the list it is in
+  const [wanted] = useState(() => peekRecord('wb_appealtrack')?.id ?? null);
+  const [chosenView, setView] = useState(null);
+  const [query, setQuery] = useState(() => (wanted ? appealRef(wanted) : ''));
   const [clientId, setClientId] = useState('');
   const [owner, setOwner] = useState('');
   const [showInactive, setShowInactive] = useState(false);
@@ -38,6 +41,7 @@ export default function AppealTracker({ user }) {
 
   useEffect(() => {
     let alive = true;
+    clearRecord('wb_appealtrack');
     loadStepContext().then(c => { if (alive) setCtx(c); });
     loadPeople().then(p => { if (alive) setPeople(p); });
     return () => { alive = false; };
@@ -55,6 +59,8 @@ export default function AppealTracker({ user }) {
   const names = useMemo(() => Object.fromEntries(people.map(p => [p.emp_id, p.name ?? p.emp_id])), [people]);
   const team = useMemo(() => teamOf(user, people), [user, people]);
   const seen = useMemo(() => visibleTo(rows ?? [], user, people, manages), [rows, user, people, manages]);
+  const opened = wanted ? seen.find(a => a.id === wanted) : null;
+  const view = chosenView ?? (opened ? viewOf(opened) : 'send');
   const clientName = id => ctx.clients.find(c => c.id === id)?.name ?? 'Client';
   const payerName = a => ctx.payers.find(p => p.id === a.payer_id)?.name ?? a.payer_name ?? 'Payer';
 
@@ -193,7 +199,7 @@ export default function AppealTracker({ user }) {
       {['add', 'edit', 'next'].includes(modal?.kind) && (
         <AppealEditor item={modal.kind === 'edit' ? modal.item : null} start={modal.kind === 'next' ? nextLevel(modal.item) : null}
           ctx={ctx} people={manages ? team : null} names={names} user={user} onClose={() => setModal(null)}
-          onSaved={r => saved(r, modal.kind === 'edit' ? undefined : `${appealRef(r.id)} added to “Due to send”.`)} />
+          onSaved={r => saved(r, modal.kind === 'edit' ? undefined : `${appealRef(r.id)} added to “${VIEWS.find(x => x.value === viewOf(r)).label}”.`)} />
       )}
       {['send', 'decide'].includes(modal?.kind) && (
         <AppealStep item={modal.item} step={modal.kind} user={user} onClose={() => setModal(null)}
