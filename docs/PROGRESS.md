@@ -23,7 +23,14 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 
 ## ▶ Current step
 
-**11.3 Client Handover (PO "Go" 2026-12-29) — Stage 1 IN PROGRESS.** Stops for approval after each stage. Admins only.
+**11.3 Client Handover (PO "Go" 2026-12-29) — Stage 1 BUILT, waiting for PO approval.** Stops for approval after each stage. Admins only.
+- **Stage 1 result (2026-12-29):** Specialist → 📤 Client Handover (tab wb_offboard, feature client_handover = admins; an admin can grant it). Sheets:
+  Summary, Open work, Finished work (added so finished rows stay apart), Appeals, Medicare, Remit totals, Credentialing, SOPs and rules. If any table
+  can't be read, no file is made. Escalation details / resolution left out (internal). Client-only letter templates and note formats are only
+  counted in Summary. CONFIRMED: Work Allocation lists have no client; the page also counts records saved with no client ("Check these by hand").
+  Checked in Test Co: counts = direct queries, second client's record not in the file, no staff IDs, failed read, audit = counts only, admin-only,
+  phone width. Lint 51 (all older), build OK, npm test 35/35. NOT checked: a real client, a real admin / manager sign-in.
+- Test Co additions: client "HANDOVER TEST Other Client" (useful for the Stage 2 close-out test) + rows named HANDOVER TEST / OTHERCLIENT1.
 - **Why:** PO asked how a client who ends the contract gets their data. Helix Hub had no export for one client.
 - **Stage 1 — the handover file (no database change):** pick a client → counts → ONE Excel: Summary · Open work (worklist claims, follow-ups, client
   queries, handover items, escalations) · Appeals · Medicare (ADRs, overpayments, RTP) · Remit totals + denial codes · Credentialing · client-only
@@ -35,7 +42,7 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
   Follow-ups); wipe claim # and service dates (type the client's name; can't be undone; totals and statuses stay); one-page PDF proof. Migration 62
   `client_handovers` (no claim details). New ClientCloseout.jsx; changes clientHandover.js, ClientHandover.jsx, followups.js. Check that old
   reports still show a closed client's name.
-- **Limits:** Work Allocation lists don't appear to be linked to a client (confirm in Stage 1); files already downloaded and database backups are not
+- **Limits:** Work Allocation lists don't appear to be linked to a client (confirmed in Stage 1); files already downloaded and database backups are not
   reached by the wipe. Test only in Test Co with made-up data; never close a real client.
 - **Before real client claims:** claim # + service dates are PHI; no signed Supabase BAA on record (told the PO 2026-12-29).
 
