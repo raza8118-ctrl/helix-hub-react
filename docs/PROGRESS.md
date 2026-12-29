@@ -23,6 +23,22 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 
 ## ▶ Current step
 
+**11.3 Client Handover (PO "Go" 2026-12-29) — Stage 1 IN PROGRESS.** Stops for approval after each stage. Admins only.
+- **Why:** PO asked how a client who ends the contract gets their data. Helix Hub had no export for one client.
+- **Stage 1 — the handover file (no database change):** pick a client → counts → ONE Excel: Summary · Open work (worklist claims, follow-ups, client
+  queries, handover items, escalations) · Appeals · Medicare (ADRs, overpayments, RTP) · Remit totals + denial codes · Credentialing · client-only
+  SOPs and rules (SOPs, denial steps, payer limits, portal links). Left out: QA scores, staff names, audit log, anything shared by all clients.
+  Already wiped claim # = "claim number removed". Warning before download (holds claim numbers; send securely; no password protection). SOP
+  pictures / documents by name only. New: lib/clientHandoverCore.js, lib/clientHandover.js, workbench/ClientHandover.jsx,
+  scripts/clientHandover.test.mjs + menu / permission / audit label wiring.
+- **Stage 2 — close-out and proof:** record date sent / how / who confirmed; close the client (undo possible; hidden from new-work lists and
+  Follow-ups); wipe claim # and service dates (type the client's name; can't be undone; totals and statuses stay); one-page PDF proof. Migration 62
+  `client_handovers` (no claim details). New ClientCloseout.jsx; changes clientHandover.js, ClientHandover.jsx, followups.js. Check that old
+  reports still show a closed client's name.
+- **Limits:** Work Allocation lists don't appear to be linked to a client (confirm in Stage 1); files already downloaded and database backups are not
+  reached by the wipe. Test only in Test Co with made-up data; never close a real client.
+- **Before real client claims:** claim # + service dates are PHI; no signed Supabase BAA on record (told the PO 2026-12-29).
+
 **11.2 Appeal Tracker (PO "Go" 2026-12-28) — Stage 1 APPROVED (PO "Approved, start Stage 2"), Stage 2 APPROVED (PO "Approved, start Stage 3"), Stage 3 APPROVED (PO "Approved", 2026-12-28). STEP 11.2 DONE.**
 - **Stage 3 result (2026-12-28):** Reports → ⚖️ Appeal results (AppealResults.jsx; totals = appealResults() in lib/appealTrackerCore.js, loading =
   loadAppealResults() in lib/appealTracker.js, never loads claim numbers). No database change. For "View reports" holders, whole company.
