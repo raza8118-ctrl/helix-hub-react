@@ -88,7 +88,7 @@ How we build: one step at a time → test → git commit → next step. Tick `[x
 ## Phase 11 – Claim data
 - [x] 11.1 ERA (835) reader and Denial Dashboard: read remits in the browser, no patient details saved → dashboard → send denials to the Smart Worklist.
 - [x] 11.2 Appeal Tracker: every appeal from "to send" to won or lost, with deadlines → linked to the worklist and Appeal Builder → win rate and dollars recovered.
-- [ ] 11.3 Client Handover: one Excel file with everything held for a client who leaves → close-out, claim details wiped, proof PDF.
+- [x] 11.3 Client Handover: one Excel file with everything held for a client who leaves → close-out, claim details wiped, proof PDF.
 
 ---
 

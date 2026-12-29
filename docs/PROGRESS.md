@@ -23,7 +23,7 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 
 ## ▶ Current step
 
-**11.3 Client Handover (PO "Go" 2026-12-29) — Stage 1 APPROVED (PO "Approved, start Stage 2"), Stage 2 BUILT, waiting for PO approval.** Admins only.
+**11.3 Client Handover (PO "Go" 2026-12-29) — Stage 1 APPROVED (PO "Approved, start Stage 2"), Stage 2 APPROVED (PO "Approved", 2026-12-29). STEP 11.3 DONE.** Admins only.
 - **Stage 2 result (2026-12-29):** migration 62 `20261230_client_handovers.sql` RUN 2026-12-29 (PO yes) for home / Test Co / Master; row rules verified same
   as appeals. ClientCloseout.jsx = 5 steps: file → sent + confirmed → close (undo) → wipe (type the name) → proof PDF (buildProofPdf in
   lib/appealPdf.js). The wipe needs a confirmed handover + a closed client + no records added since the file; it re-checks that nothing is left
@@ -34,7 +34,6 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
   their claims stay in My worklist and the other trackers.
   Checked in Test Co only: every lock, failed wipe, real wipe, 24 rows of other clients unchanged, proof text, audit without claim numbers, bring
   back, second handover, report names, phone width. Lint 51 (all older), build OK, npm test 39/39. NOT checked: real client, real admin sign-in.
-- On approval: tick 11.3 in the roadmap.
 - **Stage 1 result (2026-12-29):** Specialist → 📤 Client Handover (tab wb_offboard, feature client_handover = admins; an admin can grant it). Sheets:
   Summary, Open work, Finished work (added so finished rows stay apart), Appeals, Medicare, Remit totals, Credentialing, SOPs and rules. If any table
   can't be read, no file is made. Escalation details / resolution left out (internal). Client-only letter templates and note formats are only
