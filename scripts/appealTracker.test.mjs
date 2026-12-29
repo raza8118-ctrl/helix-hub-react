@@ -112,6 +112,9 @@ test('appeal results: win rate, dollars, days and groups', () => {
   assert.deepEqual(r.byCode.map(x => x.name), ['CO-197', 'CO-50', 'No code']);
   assert.deepEqual(r.byLevel.map(x => [x.name, x.decided]), [['First-level appeal', 2], ['Second-level appeal', 1]]);
   assert.deepEqual([appealResults(rows, { ...o, clientId: 5 }).total.decided, appealResults(rows, { ...o, payerId: 2 }).total.decided], [1, 2]);
+  // Withdrawn just before midnight / just after midnight local time, on the last and first day of the range
+  const wd = (...t) => appealResults([{ ...rows[5], closed_at: new Date(...t).toISOString() }], o).withdrawn;
+  assert.deepEqual([wd(2026, 11, 31, 23, 30), wd(2026, 11, 1, 0, 30), wd(2027, 0, 1, 0, 30), wd(2026, 10, 30, 23, 30)], [1, 1, 0, 0]);
   const none = appealResults([], o);
   assert.deepEqual([none.total.rate, none.total.days, none.byLevel], [null, null, []]);
 });

@@ -23,7 +23,15 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 
 ## ▶ Current step
 
-**11.2 Appeal Tracker (PO "Go" 2026-12-28) — Stage 1 APPROVED (PO "Approved, start Stage 2"), Stage 2 APPROVED (PO "Approved, start Stage 3"), Stage 3 IN PROGRESS.** Stops for approval after each stage.
+**11.2 Appeal Tracker (PO "Go" 2026-12-28) — Stage 1 APPROVED (PO "Approved, start Stage 2"), Stage 2 APPROVED (PO "Approved, start Stage 3"), Stage 3 BUILT, waiting for PO approval.** Stops for approval after each stage.
+- **Stage 3 result (2026-12-28):** Reports → ⚖️ Appeal results (AppealResults.jsx; totals = appealResults() in lib/appealTrackerCore.js, loading =
+  loadAppealResults() in lib/appealTracker.js, never loads claim numbers). No database change. For "View reports" holders, whole company.
+  Win rate = won fully or partly ÷ decided; withdrawn left out; by decision date; a next level counts as its own appeal; code = the first one.
+  Checked in Test Co: totals match a hand calculation, payer filter, custom dates, empty view, code → Denial Navigator, Excel (5 sheets, totals
+  only), other Reports tabs, phone width. Found + fixed: withdrawals in the evening counted on the next day (UTC). Lint 51 (all older), build OK,
+  npm test 31/31. NOT checked: real appeals; real team member / supervisor sign-in.
+- **PO to decide:** add send-by dates to Follow-ups? (asked 2026-12-28, no answer yet; today only decisions due are there).
+- On approval: tick 11.2 in the roadmap.
 - **Stage 2 result (2026-12-28):** no database change. TrackAppeal.jsx = the tracker's own form, filled in from a worklist claim (My worklist) or the
   Appeal Builder (only claim #, codes, level, denial date, client, payer). Nothing is saved until "Add appeal"; the worklist status is NOT
   changed. Tracked claims show "AP-0006 · To send" instead of the button. Same claim # already open → warning, "Add anyway". New tick "It has
@@ -39,7 +47,7 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
   clash, 90-day wipe (95 days wiped, 85 kept), assign, own-appeals query, audit log, phone width. Lint 51 (all older), build OK, npm test 29/29.
   NOT checked: signing in as a real supervisor / team member (rules tested in code). A payer limit that counts from the date of service
   can't be worked out (dates of service aren't kept): the person types the date.
-- Test Co holds 7 made-up appeals (AP-0001 to AP-0007) for the PO to look at.
+- Test Co holds 10 made-up appeals (AP-0001 to AP-0010) for the PO to look at.
 - **Stage 1 Tracker page:** Appeal Tracker under Claims & denials. Client, payer, claim #, denial code, level, $ appealed, denial date, how
   sent, owner. To send → Sent → Received by payer → Won / Partly won / Lost / Withdrawn. Send-by date from the Payer Directory limits;
   decision expected = sent + 30 days (editable). "Start next level" after Lost / Partly won = a linked appeal. Views: Due to send, Waiting

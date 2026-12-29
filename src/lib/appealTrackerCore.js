@@ -178,6 +178,8 @@ export const viewOf = a => (isFinished(a) ? 'finished' : a.status === 'to_send' 
 
 // ── Appeal results (Stage 3) ───────────────────────────────────────────────
 
+/** The person's own date for a saved time (times are saved in UTC, so an evening would otherwise land on tomorrow). */
+const localDay = time => { const d = new Date(time); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const cents = n => Math.round(Number(n ?? 0) * 100);
 
 /**
@@ -188,7 +190,7 @@ const cents = n => Math.round(Number(n ?? 0) * 100);
 export function appealResults(rows, { from, to, clientId = null, payerId = null, payers = [], clients = [] }) {
   const mine = rows.filter(a => a.active !== false && (!clientId || a.client_id === clientId) && (!payerId || a.payer_id === payerId));
   const decided = mine.filter(a => ['won', 'partial', 'lost'].includes(a.status) && a.decided_on >= from && a.decided_on <= to);
-  const withdrawnDay = a => (a.closed_at ?? '').slice(0, 10);
+  const withdrawnDay = a => (a.closed_at ? localDay(a.closed_at) : '');
 
   const sum = (list, key, name) => {
     const n = s => list.filter(a => a.status === s).length;
