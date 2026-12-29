@@ -61,6 +61,24 @@ export async function openAppealsFor(claimNumber, exceptId = null) {
   return (data ?? []).filter(a => a.id !== exceptId);
 }
 
+/**
+ * Rows for appealResults(), for people with “View reports”: the whole company, without claim numbers or owners.
+ * null = migration 61 hasn't been run; { error } = could not load.
+ */
+export async function loadAppealResults({ from, to }, user) {
+  const out = [];
+  for (let at = 0; ; at += 1000) {
+    const { data, error } = await db('appeals')
+      .select('id,client_id,payer_id,payer_name,denial_code,level,amount,recovered,status,sent_on,decided_on,closed_at,active')
+      .eq('active', true).or(`and(decided_on.gte.${from},decided_on.lte.${to}),status.in.(sent,received,withdrawn)`).order('id').range(at, at + 999);
+    if (error) return at === 0 && ['42P01', 'PGRST205'].includes(error.code) ? null : { error: 'The appeals could not be loaded. Please try again.' };
+    out.push(...(data ?? []));
+    if (!data || data.length < 1000) break;
+  }
+  logAudit({ actor: user, action: 'report_view', entityType: 'report', details: { report: 'appeal_results', from, to } });
+  return out;
+}
+
 /** The latest appeal made from each worklist claim: { worklist_item_id: { id, status } }. */
 export async function trackedItems(itemIds) {
   const chunks = [];

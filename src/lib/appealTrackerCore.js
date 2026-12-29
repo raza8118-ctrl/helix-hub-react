@@ -176,6 +176,48 @@ export const nextLevel = a => ({
 /** Which list an appeal is in (for opening the tracker on it). */
 export const viewOf = a => (isFinished(a) ? 'finished' : a.status === 'to_send' ? 'send' : 'waiting');
 
+// ── Appeal results (Stage 3) ───────────────────────────────────────────────
+
+const cents = n => Math.round(Number(n ?? 0) * 100);
+
+/**
+ * Totals for the report. Decided = won, partly won or lost with a decision date in the range (withdrawn and "mistake"
+ * rows left out). rate = (won + partly won) ÷ decided. days = average from sent to decided. waiting = sent and not
+ * decided yet, whatever the date. → { total, byPayer, byClient, byCode, byLevel, withdrawn, waiting }
+ */
+export function appealResults(rows, { from, to, clientId = null, payerId = null, payers = [], clients = [] }) {
+  const mine = rows.filter(a => a.active !== false && (!clientId || a.client_id === clientId) && (!payerId || a.payer_id === payerId));
+  const decided = mine.filter(a => ['won', 'partial', 'lost'].includes(a.status) && a.decided_on >= from && a.decided_on <= to);
+  const withdrawnDay = a => (a.closed_at ?? '').slice(0, 10);
+
+  const sum = (list, key, name) => {
+    const n = s => list.filter(a => a.status === s).length;
+    const timed = list.filter(a => a.sent_on && a.decided_on);
+    const [won, partial, lost] = [n('won'), n('partial'), n('lost')];
+    return {
+      key, name, decided: list.length, won, partial, lost, rate: list.length ? (won + partial) / list.length : null,
+      appealed: list.reduce((s, a) => s + cents(a.amount), 0) / 100, recovered: list.reduce((s, a) => s + cents(a.recovered), 0) / 100,
+      days: timed.length ? timed.reduce((s, a) => s + daysTo(a.sent_on, a.decided_on), 0) / timed.length : null,
+    };
+  };
+  const group = (keyOf, nameOf) => {
+    const by = new Map();
+    decided.forEach(a => { const k = keyOf(a); by.set(k, [...(by.get(k) ?? []), a]); });
+    return [...by].map(([k, list]) => sum(list, k, nameOf(list[0]))).sort((a, b) => b.appealed - a.appealed || b.decided - a.decided);
+  };
+  const firstCode = a => String(a.denial_code ?? '').split(' ')[0];
+  const waiting = mine.filter(a => ['sent', 'received'].includes(a.status));
+  return {
+    total: sum(decided, 'total', 'Total'),
+    byPayer: group(a => a.payer_id ?? `n:${(a.payer_name ?? '').toUpperCase()}`, a => payers.find(p => p.id === a.payer_id)?.name ?? a.payer_name ?? 'Unknown payer'),
+    byClient: group(a => a.client_id, a => clients.find(c => c.id === a.client_id)?.name ?? 'Client'),
+    byCode: group(firstCode, a => firstCode(a) || 'No code'),
+    byLevel: LEVELS.map(l => group(a => a.level, a => levelLabel(a.level)).find(r => r.key === l.value)).filter(Boolean),
+    withdrawn: mine.filter(a => a.status === 'withdrawn' && withdrawnDay(a) >= from && withdrawnDay(a) <= to).length,
+    waiting: { count: waiting.length, amount: waiting.reduce((s, a) => s + cents(a.amount), 0) / 100 },
+  };
+}
+
 // ── "Track this appeal" (Stage 2) ──────────────────────────────────────────
 
 const codesOrBlank = v => readCodes(v).text ?? '';

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  sendBy, nextDate, inView, claimProblem, readCodes, checkAppeal, cleanAppeal, undoStep, canGoNextLevel, nextLevel, visibleTo, plusDays, viewOf, fromWorklist, fromBuilder,
+  sendBy, nextDate, inView, claimProblem, readCodes, checkAppeal, cleanAppeal, undoStep, canGoNextLevel, nextLevel, visibleTo, plusDays, viewOf, fromWorklist, fromBuilder, appealResults,
 } from '../src/lib/appealTrackerCore.js';
 
 const T = '2026-12-28';
@@ -90,6 +90,30 @@ test('track this appeal: only what is allowed is carried over', () => {
   assert.deepEqual(fromBuilder(form), { client_id: 1, payer_id: 2, claim_number: 'T2', denial_code: 'CO-197', level: 'recon', denial_date: '2026-12-01' });
   assert.equal(fromBuilder({ ...form, level: 'corrected' }), null);
   assert.deepEqual([viewOf(base), viewOf(sent), viewOf({ status: 'won' })], ['send', 'waiting', 'finished']);
+});
+
+test('appeal results: win rate, dollars, days and groups', () => {
+  const d = { ...sent, decided_on: '2026-12-20', active: true };                       // sent 2026-12-10 → 10 days
+  const rows = [
+    { ...d, id: 1, status: 'won', amount: 500.1, recovered: 500.1 },
+    { ...d, id: 2, status: 'partial', amount: 300.2, recovered: 100.1, level: 'second', denial_code: 'CO-50 N290', decided_on: '2026-12-30' },
+    { ...d, id: 3, status: 'lost', amount: 200, recovered: 0, payer_id: null, payer_name: 'Other', client_id: 5, denial_code: null },
+    { ...d, id: 4, status: 'lost', amount: 999, decided_on: '2026-11-30' },             // before the range
+    { ...d, id: 5, status: 'won', amount: 999, recovered: 999, active: false },         // mistake
+    { ...d, id: 6, status: 'withdrawn', amount: 999, decided_on: null, closed_at: '2026-12-15T10:00:00Z' },
+    { ...sent, id: 7, amount: 40, sent_on: '2026-01-01' }, { ...sent, id: 8, status: 'received', amount: 2.5 }, { ...base, id: 9 },
+  ];
+  const o = { from: '2026-12-01', to: '2026-12-31', payers: [{ id: 2, name: 'Sample Plan' }], clients: [{ id: 1, name: 'Demo' }] };
+  const r = appealResults(rows, o);
+  assert.deepEqual([r.total.decided, r.total.won, r.total.partial, r.total.lost], [3, 1, 1, 1]);
+  assert.deepEqual([r.total.rate.toFixed(4), r.total.appealed, r.total.recovered, r.total.days.toFixed(2)], ['0.6667', 1000.3, 600.2, '13.33']);
+  assert.deepEqual([r.withdrawn, r.waiting], [1, { count: 2, amount: 42.5 }]);
+  assert.deepEqual(r.byPayer.map(x => [x.name, x.decided, x.rate]), [['Sample Plan', 2, 1], ['Other', 1, 0]]);
+  assert.deepEqual(r.byCode.map(x => x.name), ['CO-197', 'CO-50', 'No code']);
+  assert.deepEqual(r.byLevel.map(x => [x.name, x.decided]), [['First-level appeal', 2], ['Second-level appeal', 1]]);
+  assert.deepEqual([appealResults(rows, { ...o, clientId: 5 }).total.decided, appealResults(rows, { ...o, payerId: 2 }).total.decided], [1, 2]);
+  const none = appealResults([], o);
+  assert.deepEqual([none.total.rate, none.total.days, none.byLevel], [null, null, []]);
 });
 
 test('who sees what', () => {

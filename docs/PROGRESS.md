@@ -23,7 +23,7 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 
 ## ▶ Current step
 
-**11.2 Appeal Tracker (PO "Go" 2026-12-28) — Stage 1 APPROVED (PO "Approved, start Stage 2"), Stage 2 BUILT, waiting for PO approval.** Stops for approval after each stage.
+**11.2 Appeal Tracker (PO "Go" 2026-12-28) — Stage 1 APPROVED (PO "Approved, start Stage 2"), Stage 2 APPROVED (PO "Approved, start Stage 3"), Stage 3 IN PROGRESS.** Stops for approval after each stage.
 - **Stage 2 result (2026-12-28):** no database change. TrackAppeal.jsx = the tracker's own form, filled in from a worklist claim (My worklist) or the
   Appeal Builder (only claim #, codes, level, denial date, client, payer). Nothing is saved until "Add appeal"; the worklist status is NOT
   changed. Tracked claims show "AP-0006 · To send" instead of the button. Same claim # already open → warning, "Add anyway". New tick "It has
