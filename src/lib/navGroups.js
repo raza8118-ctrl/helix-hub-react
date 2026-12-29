@@ -7,7 +7,7 @@ export const WB_GROUPS = [
   { key: 'wb_daily', icon: '📋', label: 'Daily work', tabs: ['wb_worklist', 'wb_queries', 'wb_handover', 'wb_board'] },
   { key: 'wb_claims', icon: '🧾', label: 'Claims & denials', tabs: ['wb_era', 'wb_denials', 'wb_appeals', 'wb_appealtrack', 'wb_artools', 'wb_medicare'] },
   { key: 'wb_reference', icon: '📇', label: 'Payers & reference', tabs: ['wb_payers', 'wb_updates', 'wb_sops', 'wb_training'] },
-  { key: 'wb_specialist', icon: '🧰', label: 'Specialist', tabs: ['wb_credentialing', 'wb_qa', 'wb_reports', 'wb_files'] },
+  { key: 'wb_specialist', icon: '🧰', label: 'Specialist', tabs: ['wb_credentialing', 'wb_qa', 'wb_reports', 'wb_files', 'wb_offboard'] },
 ];
 
 /** In the tab list (search, permissions, hand-offs) but not shown in the sidebar — the floating 🤖 Ask button opens it. */

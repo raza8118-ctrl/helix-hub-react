@@ -172,6 +172,14 @@ export const WORKBENCH_MODULES = [
     ],
   },
   {
+    id: 'wb_offboard', label: 'Client Handover', icon: '📤', phase: 11,
+    purpose: 'One Excel file with everything held for a client who is leaving. Admins only.',
+    planned: [
+      'Open work, appeals, Medicare items, remit totals, credentialing, client SOPs and rules',
+      'Close-out and proof of the handover',
+    ],
+  },
+  {
     id: 'wb_reports', label: 'Reports', icon: '📈', phase: 10,
     purpose: 'Denial trends by payer and client, and a weekly report for each client.',
     planned: [

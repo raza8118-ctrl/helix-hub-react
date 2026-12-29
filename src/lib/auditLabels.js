@@ -97,6 +97,8 @@ const ACTION_LABELS = {
   appeal_deactivate:     'Marked a tracked appeal as added by mistake',
   appeal_activate:       'Brought a tracked appeal back',
   appeal_clear:          'Cleared claim numbers from old appeals',
+  client_handover_view:  'Opened a client’s handover page',
+  client_handover_export: 'Downloaded a client’s handover file',
   era_upload:            'Uploaded a remit (ERA)',
   era_deactivate:        'Marked a remit as a wrong upload',
   era_activate:          'Brought a remit back',

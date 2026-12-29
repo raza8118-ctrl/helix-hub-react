@@ -72,6 +72,9 @@ export const FEATURES = [
   { group: 'Tools', key: 'era_manage', label: 'Upload remits (ERA)', defaultRoles: MONITORS, defaultTeams: ['Billing/Posting'] },
   // Appeal Tracker (11.2): everyone adds and works their own appeals; seeing and assigning others' is gated (supervisors: own team)
   { group: 'Tools', key: 'appeals_manage', label: 'Manage appeals (see and assign others’)', defaultRoles: MONITORS },
+  // Client Handover (11.3): the file with everything held for a leaving client; admins only by default
+  { group: 'Tools', key: 'client_handover', label: 'Client Handover (export a client’s data)', defaultRoles: ADMINS,
+    warning: 'Can download every claim number held for a client' },
   // Reports (10.2): client-level performance numbers
   { group: 'Tools', key: 'reports_view', label: 'View reports', defaultRoles: MONITORS },
   // Notice Board (10.3): everyone reads; posting is gated (supervisors post to their own team)
@@ -90,6 +93,7 @@ export const TAB_FEATURES = {
   team: 'page_team', settings: 'page_settings', masters: 'masters_edit', auditlog: 'audit_view',
   admincentre: 'page_settings',   // Admin Centre (PO 2026-11-09): admins, or someone given Settings
   wb_era: 'era_manage',           // Remits (11.1)
+  wb_offboard: 'client_handover', // Client Handover (11.3)
   wb_coding: 'coding_assistant',  // Coding Assistant (PO 2026-11-11)
 };
 
