@@ -162,6 +162,18 @@ export const addedSince = (counts, sheets) => sheets.map(s => ({ name: s.name, m
     return out;
   }, []).filter(s => s.more > 0);
 
+/**
+ * What to save when the file is made again. Not sent yet: the new counts. Already sent: nothing, unless records were added
+ * since; then the sent / confirmed details are emptied, because the client doesn't have the new file yet. null = leave as it is.
+ */
+export function fileMadePatch(h, sheets) {
+  const counts = Object.fromEntries(sheets.map(s => [s.name, s.rows.length]));
+  if (h?.wiped_at) return null;
+  if (!h?.sent_on) return { file_counts: counts };
+  if (!addedSince(h.file_counts, sheets).length) return null;
+  return { file_counts: counts, sent_on: null, sent_method: null, received_by: null, confirmed_on: null };
+}
+
 /** Which typed texts still mention one of these claim numbers. texts = [{ ref, text }] → unique refs. Very short numbers are skipped. */
 export function textsWith(numbers, texts) {
   const list = [...new Set(numbers.map(n => String(n ?? '').trim().toUpperCase()).filter(n => n.length >= 4))];

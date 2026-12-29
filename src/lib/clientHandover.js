@@ -14,7 +14,7 @@ import { ENROLL_STATUSES, ITEM_TYPES, PROVIDER_TYPES } from './credentialing';
 import { LEVELS, METHODS, STATUSES } from './appealTrackerCore';
 import { LIMIT_LABELS } from './deadlines';
 import { sopSteps } from './sops';
-import { handoverSheets, summaryRows, handoverFileName, removedCount, closeoutSteps, textsWith, proofLines } from './clientHandoverCore';
+import { handoverSheets, summaryRows, handoverFileName, removedCount, closeoutSteps, textsWith, proofLines, fileMadePatch } from './clientHandoverCore';
 import { today } from './helpers';
 
 export const canHandover = user => hasAccess(user, 'client_handover');
@@ -149,12 +149,12 @@ async function saveRow(client, row, patch, user) {
   return error ? null : data;
 }
 
-/** After the file is made: notes when and how much. Once it has been sent, the first record stays as it is. */
+/** After the file is made: notes when and how much (see fileMadePatch for a file made again after sending). */
 export async function noteFileMade(client, sheets, user) {
   const row = await loadCloseout(client.id);
   if (row === undefined || row?.error) return row === undefined;
-  if (row?.sent_on) return true;
-  return !!await saveRow(client, row, { file_on: now(), file_by: user.emp_id, file_counts: Object.fromEntries(sheets.map(s => [s.name, s.rows.length])) }, user);
+  const patch = fileMadePatch(row, sheets);
+  return !patch || !!await saveRow(client, row, { file_on: now(), file_by: user.emp_id, ...patch }, user);
 }
 
 export async function saveSent(client, row, r, user) {

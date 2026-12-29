@@ -69,7 +69,7 @@ export default function ClientCloseout({ client, row, sheets, user, onChanged })
     <Card title="Close the client out" icon="🔒" subtitle="Follow the steps in order. Only step 4 can’t be undone.">
       <Step n={1} title="Make the handover file" done={s.file}>
         <div className="text-sm text-muted">{s.file ? `Made ${day(row.file_on)}.` : 'Use “Download Excel” above first.'}</div>
-        {added.length > 0 && <Notice tone="warn" icon="⚠">Added since that file was made: {added.map(a => `${a.name} ${a.more}`).join(', ')}. {s.sent ? 'The client doesn’t have these. Download the file again and send it to them.' : 'Download the file again before you send it.'}</Notice>}
+        {added.length > 0 && <Notice tone="warn" icon="⚠">Added since that file was made: {added.map(a => `${a.name} ${a.more}`).join(', ')}. {s.sent ? 'The client doesn’t have these. Download the file again, send it, and fill in step 2 again.' : 'Download the file again before you send it.'}</Notice>}
       </Step>
 
       <Step n={2} title="Record that it was sent and received" done={s.confirmed}>
@@ -96,8 +96,8 @@ export default function ClientCloseout({ client, row, sheets, user, onChanged })
       <Step n={4} title="Wipe claim numbers and service dates" done={s.wiped}>
         {s.wiped ? <div className="text-sm text-muted">Wiped {day(row.wiped_at)}: {Object.entries(row.wiped_counts ?? {}).filter(([, n]) => n > 0).map(([k, n]) => `${k} ${n}`).join(', ') || 'there was nothing to wipe'}.</div> : (
           <>
-            <div className="text-sm text-muted">Empties them on every record of this client. Statuses, amounts and totals stay. {s.canWipe ? '' : 'Finish steps 2 and 3 first, including who confirmed it.'}</div>
-            {s.canWipe && (
+            <div className="text-sm text-muted">Empties them on every record of this client. Statuses, amounts and totals stay. {!s.canWipe ? 'Finish steps 2 and 3 first, including who confirmed it.' : added.length ? 'Some records were added after the file was made. Send the client a new file first (step 1).' : ''}</div>
+            {s.canWipe && !added.length && (
               <>
                 <Notice tone="bad" icon="⚠"><b>This can’t be undone.</b> {open ? `${open} record${open === 1 ? ' is' : 's are'} still open. ` : ''}Type the client’s name to go on: <b>{client.name}</b></Notice>
                 <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>

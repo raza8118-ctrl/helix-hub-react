@@ -1,7 +1,7 @@
 // Client Handover rules (roadmap 11.3) — run with `npm test`. Every claim number, name and amount is made up.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { handoverSheets, summaryRows, removedCount, handoverFileName, pieces, CLAIM_REMOVED, closeoutSteps, recordProblem, sameName, addedSince, textsWith, proofLines } from '../src/lib/clientHandoverCore.js';
+import { handoverSheets, summaryRows, removedCount, handoverFileName, pieces, CLAIM_REMOVED, closeoutSteps, recordProblem, sameName, addedSince, textsWith, proofLines, fileMadePatch } from '../src/lib/clientHandoverCore.js';
 
 const L = (...v) => v.map(x => ({ value: x, label: x.toUpperCase() }));
 const labels = {
@@ -95,4 +95,12 @@ test('close-out: the proof says only what was done', () => {
   const done = { ...base, closed_at: 'D3', closed_by: 'Ann', wiped_at: 'D4', wiped_by: 'Ann', wiped_counts: { Appeals: 2 }, text_refs: ['Q-0001'] };
   assert.equal(val(done, 'Claim details wiped'), 'D4 by Ann');
   assert.ok(proofLines(done, o).some(r => /1 record still mentioned/.test(r.note ?? '')));
+});
+
+test('close-out: a file made again after sending', () => {
+  const sheets = [{ name: 'Appeals', rows: [1, 2] }];
+  assert.deepEqual(fileMadePatch(null, sheets), { file_counts: { Appeals: 2 } });
+  assert.equal(fileMadePatch({ sent_on: 'x', file_counts: { Appeals: 2 } }, sheets), null);                    // same records: keep the record of the sending
+  assert.deepEqual(fileMadePatch({ sent_on: 'x', confirmed_on: 'x', file_counts: { Appeals: 1 } }, sheets), { file_counts: { Appeals: 2 }, sent_on: null, sent_method: null, received_by: null, confirmed_on: null });
+  assert.equal(fileMadePatch({ sent_on: 'x', wiped_at: 'x', file_counts: { Appeals: 1 } }, sheets), null);     // after the wipe the record never changes
 });
