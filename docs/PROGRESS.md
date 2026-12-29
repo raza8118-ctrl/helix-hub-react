@@ -23,7 +23,18 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 
 ## ▶ Current step
 
-**11.3 Client Handover (PO "Go" 2026-12-29) — Stage 1 APPROVED (PO "Approved, start Stage 2"), Stage 2 IN PROGRESS (migration 62 not run yet).** Admins only.
+**11.3 Client Handover (PO "Go" 2026-12-29) — Stage 1 APPROVED (PO "Approved, start Stage 2"), Stage 2 BUILT, waiting for PO approval.** Admins only.
+- **Stage 2 result (2026-12-29):** migration 62 `20261230_client_handovers.sql` RUN 2026-12-29 (PO yes) for home / Test Co / Master; row rules verified same
+  as appeals. ClientCloseout.jsx = 5 steps: file → sent + confirmed → close (undo) → wipe (type the name) → proof PDF (buildProofPdf in
+  lib/appealPdf.js). The wipe needs a confirmed handover + a closed client + no records added since the file; it re-checks that nothing is left
+  before it is marked done, and can be run again if it stops half way. Also wipes QA audit claim numbers. Typed text is NOT changed: records that
+  still mention a claim number are listed (e.g. Q-0003). A file made again after new records empties step 2. Bringing a client back starts a new row
+  (proof of the old one can't be made afterwards; the row is kept).
+  Closed clients: hidden in Follow-ups, counts, team overview; names still shown everywhere via ctx.allClients (loadStepContext). Until the wipe
+  their claims stay in My worklist and the other trackers.
+  Checked in Test Co only: every lock, failed wipe, real wipe, 24 rows of other clients unchanged, proof text, audit without claim numbers, bring
+  back, second handover, report names, phone width. Lint 51 (all older), build OK, npm test 39/39. NOT checked: real client, real admin sign-in.
+- On approval: tick 11.3 in the roadmap.
 - **Stage 1 result (2026-12-29):** Specialist → 📤 Client Handover (tab wb_offboard, feature client_handover = admins; an admin can grant it). Sheets:
   Summary, Open work, Finished work (added so finished rows stay apart), Appeals, Medicare, Remit totals, Credentialing, SOPs and rules. If any table
   can't be read, no file is made. Escalation details / resolution left out (internal). Client-only letter templates and note formats are only

@@ -48,7 +48,7 @@ export default function ClientCloseout({ client, row, sheets, user, onChanged })
   async function reopen() {
     if (await confirmDialog({
       title: `Bring ${client.name} back?`, tone: 'warning', confirmText: 'Bring back',
-      message: s.wiped ? 'The client can be used again. Claim numbers and service dates that were wiped stay wiped.' : 'The client can be used again. A new handover starts from step 1.',
+      message: s.wiped ? 'The client can be used again. Claim numbers and service dates that were wiped stay wiped. Download the proof (step 5) first if you haven’t: it can’t be made afterwards.' : 'The client can be used again. A new handover starts from step 1.',
     })) run('reopen', () => reopenClient(client, row, user));
   }
   async function wipe() {
