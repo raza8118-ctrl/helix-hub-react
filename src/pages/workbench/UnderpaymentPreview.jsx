@@ -16,7 +16,7 @@ export default function UnderpaymentPreview({ checks }) {
   const left = [skipped('secondary') && `${skipped('secondary')} where another payer paid first`, skipped('other') && `${skipped('other')} denied, reversed or with nothing to compare`].filter(Boolean);
   return (
     <div>
-      <p className="text-sm" style={{ marginBottom: 8 }}><b>Underpayments</b>: allowed amounts against the contract rates. {total > 0 ? <>Short by <b>{usd(total)}</b>.</> : 'Nothing short.'}</p>
+      <p className="text-sm" style={{ marginBottom: 8 }}><b>Underpayments</b>: allowed amounts against the contract rates. {total > 0 ? <>Short by <b>{usd(total)}</b>.</> : counts('match') + counts('over') > 0 ? 'Nothing short.' : 'Nothing could be compared.'}</p>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
         {Object.keys(RESULTS).filter(counts).map(k => <Badge key={k} tone={TONES[k]}>{RESULTS[k]}: {counts(k)} claim{counts(k) === 1 ? '' : 's'}</Badge>)}
       </div>

@@ -23,7 +23,7 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 
 ## ▶ Current step
 
-**11.4 Underpayment Finder (PO "Go" 2026-12-30) — Stage 1 DONE (PO "proceed further", 2026-12-30). Stage 2 CODE BUILT on wip (migration 65 `20270102_era_rate_checks.sql` NOT run yet; must run before the code reaches main).** Three stages, PO approval after each; ask before each migration.
+**11.4 Underpayment Finder (PO "Go" 2026-12-30) — Stage 1 DONE (PO "proceed further", 2026-12-30). Stage 2 BUILT + TESTED, waiting for PO approval. Stage 3 not started.** Three stages, PO approval after each; ask before each migration.
 - **Why:** compares the ALLOWED amount per service line with the contracted rate. Saved remits have no service lines, so the check runs during upload.
 - **Stage 1 — Contract Rates page** (Claims & denials): client, payer, plan (optional), service code, modifier, rate type (per visit / per unit / per day /
   percent of billed), amount, start + end date, "lower of billed or contract". By hand or Excel through Smart Import (template). A new rate ends the
@@ -43,6 +43,14 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
   (2) 835 files first; reading PDF EOBs = a separate step, plan it after 11.4 (PO). (3) The rate sheet is only a sample: use it in Test Co as useful (PO).
   (4) Seen in the EOB: therapy G-codes come with 2-4 units (15 minutes each) for ONE visit, so a "per visit" rate is never multiplied by units.
   (5) Payers may bill by revenue code (0421) while the contract lists G-codes: such a line is "Can't check: no rate", never guessed.
+- **Stage 2 as built (2026-12-30):** `era835.js` keeps every claim's service lines in memory only (`payment.service`); rules in `lib/underpaymentCore.js` (tests
+  `scripts/underpayment.test.mjs`); section `UnderpaymentPreview.jsx` inside Upload remits; underpaid claims go to the same Smart Worklist with code UNDERPAID
+  (a claim that is also partly denied = one row, both amounts), can be switched off. "Allowed" = paid + patient share + sequestration, not the remit's own field.
+  Can't check (never guessed): payer not matched, no rate / no rate on the date, no lines or dates, whole-claim adjustment, PDGM episode, several units on a non-G code,
+  plans with different rates, billed below the rate without a "lower of" rule. CO-279 rule as decided, plus: a $0.01 line of a paid claim is not a denial.
+- **Migration 65 `20270102_era_rate_checks.sql` RUN 2026-12-30 (PO "Yes, run it").** Same rules as era_claims, no identifiers. Results are only saved for clients with rates.
+- **Test in Test Co (made-up remit "UPTEST", sample rate sheet = 64 rates for client 31 "SAMPLE Independent HH", 7 sample payers; all left there):** preview, other payer / no payer /
+  other client, option off, save + worklist, stored rows, activity log all as calculated by hand. Lint 51 (as before), build OK, tests 59/59. NOT tested: a real 835, a real contract.
 - **Stage 3 — results:** dollars short by payer / client / code, Excel, lines that couldn't be checked, dollars recovered.
 - **Not covered:** Medicare home health episodes (PDGM) and percent-of-Medicare contracts.
 - 3Gen has 0 active clients and 0 remits (2026-12-30): real use needs clients + rates + signed Supabase BAA. Build / test with made-up data in Test Co.
@@ -2916,6 +2924,7 @@ in the Owner Console. New migrations go at the end of this list, marked “not r
     company) — run 2026-11-10 by Claude (_lib_copy re-run the same day with the alias fix). Last-resort unlock if an owner loses phone + codes and there is no
     second owner: delete that owner's rows in `helix_owner_2fa` / `helix_owner_recovery` / `helix_owner_attempts` in the SQL Editor.
 53. `supabase/migrations/20270101_payer_rates.sql` (Contract Rates 11.4: payer_rates per company, rates_manage rule) — migration 64, RUN 2026-12-30
+54. `supabase/migrations/20270102_era_rate_checks.sql` (underpayment check results 11.4 Stage 2) — migration 65, RUN 2026-12-30
 
 The app hides/disables a feature until its migration has been run, so code can deploy first.
 
