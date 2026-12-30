@@ -23,6 +23,15 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 
 ## ▶ Current step
 
+**11.6 Authorization Tracker (PO "Go" 2026-12-30) — Stage 1 IN PROGRESS.** Three stages, stop for approval after each.
+- **Stage 1 tracker:** page Authorizations (To send, Waiting for decision, Active, Needs action, Finished). Client, payer, service, new/renewal, visits asked/approved/used, start/end, sent how/when, decision due,
+  status (to send, sent, more info needed, approved, partly approved, denied, withdrawn, ended), owner. Decision date and usual end date from `payer_auth_rules` (editable). Renew by = end minus the payer's
+  decision time and a few spare days; no rule → 14 days before the end. Needs action: decision overdue, renewal due, 80% of visits used, ended without a renewal. Renew button (linked). Client Handover sheet.
+- **Stage 2:** Excel import with preview, quick visits-used update, Follow-ups, "Track this authorization" on the Auth checklist. **Stage 3:** results in Reports with Excel.
+- **PHI:** no name, DOB, member ID, chart number or notes. Auth / payer reference number + start/end dates kept, wiped 90 days after finished. Real data waits for the Supabase BAA.
+- **Access:** everyone their own; supervisors their team; managers/admins all; audit log; nothing deleted. **Database:** one new table `authorizations`, migration 66 (ask before running).
+- Create `authTrackerCore.js`, `authTracker.js`, `AuthTracker.jsx`, `AuthEditor.jsx`, `authTracker.test.mjs`; change menu, page list, access list, audit labels, Client Handover, docs.
+
 **11.5 PDF EOB reading (PO "Go" 2026-12-30) — DONE (PO "Approved", 2026-12-30). No next step named yet.** One stage, no database change.
 - Upload remits takes PDFs next to 835 files; read in the browser only (no AI, no outside service), then the same steps as an 835 (denials, underpayments, worklist, reports).
 - Names and member IDs are dropped; claim numbers + service dates only go to the worklist (90-day wipe). Every line, claim and the check total must match the PDF's own totals,
