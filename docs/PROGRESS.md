@@ -23,6 +23,14 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 
 ## ▶ Current step
 
+**11.5 PDF EOB reading (PO "Go" 2026-12-30) — IN PROGRESS.** One stage, no database change.
+- Upload remits takes PDFs next to 835 files; read in the browser only (no AI, no outside service), then the same steps as an 835 (denials, underpayments, worklist, reports).
+- Names and member IDs are dropped; claim numbers + service dates only go to the worklist (90-day wipe). Every line, claim and the check total must match the PDF's own totals,
+  otherwise it is refused with the reason. Same client + date + amount already saved → must be confirmed as a different payment. The page says to prefer the 835.
+- Not covered: scans / photos, other layouts (clear message). Layout seen: UPMC and Aetna samples, both made by the same program; columns are found by their headings.
+- Create `src/lib/eobPdfCore.js`, `src/lib/eobPdf.js`, `scripts/eobPdf.test.mjs`; change `era.js`, `EraUpload.jsx`, `EraRemits.jsx` (wording). Test only with made-up PDFs in Test Co;
+  the PO's two samples only on this PC with details hidden (the Aetna PDF must equal its 835).
+
 **11.4 Underpayment Finder (PO "Go" 2026-12-30) — Stage 1 DONE (PO "proceed further", 2026-12-30). Stage 2 DONE (PO "proceed", 2026-12-30). Stage 3 DONE (PO "Approved", 2026-12-30). Step 11.4 DONE. No next step named yet.** Three stages, PO approval after each; ask before each migration.
 - **Why:** compares the ALLOWED amount per service line with the contracted rate. Saved remits have no service lines, so the check runs during upload.
 - **Stage 1 — Contract Rates page** (Claims & denials): client, payer, plan (optional), service code, modifier, rate type (per visit / per unit / per day /
