@@ -12,7 +12,7 @@ const labels = {
 const names = { payers: { 2: 'Sample Plan' }, codes: { 7: 'CO-197' }, software: { 3: { name: 'Demo EMR', url: 'https://example.com' } } };
 const empty = {
   worklistItems: [], followups: [], queries: [], handoverItems: [], escalations: [], appeals: [], adrs: [], overpayments: [], rtps: [], remits: [], remitCodes: [],
-  providers: [], enrollments: [], expirables: [], sops: [], sopMedia: [], sopDocuments: [], denialSteps: [], limits: [], portals: [], rates: [],
+  providers: [], enrollments: [], expirables: [], sops: [], sopMedia: [], sopDocuments: [], denialSteps: [], limits: [], portals: [], rates: [], authorizations: [],
 };
 const sheet = (d, name) => handoverSheets({ ...empty, ...d }, names, labels).find(s => s.name === name);
 
@@ -57,6 +57,12 @@ test('credentialing, SOPs and rules', () => {
   assert.deepEqual(s.rows.map(r => [r.Name, r.Section]), [['Billing (draft)', 'Purpose'], ['Billing (draft)', 'Step 1'], ['Billing (draft)', 'Pictures / videos'], ['Billing (draft)', 'Document (not in this file)'], ['CO-197', 'All payers'], ['Sample Plan', 'AFL (level 1)'], ['Demo EMR', 'Link']]);
   assert.deepEqual([s.rows[5].Text, s.rows[6].Text], ['90 days · from Denial / EOB date', 'https://example.com']);
   assert.deepEqual(pieces('x'.repeat(70000)).map(p => p.length), [32000, 32000, 6000]);      // Excel's limit for one cell
+});
+
+test('authorizations: open first, wiped ones marked, no staff names', () => {
+  const s = sheet({ authorizations: [{ id: 1, status: 'ended', cleared: true, payer_id: 2, visits_used: 4, owner_emp_id: 'EMP9' }, { id: 2, status: 'to_send', starts_on: '2027-01-05', previous_id: 1, visits_used: 0 }] }, 'Authorizations');
+  assert.deepEqual([s.open, s.rows.map(r => [r.Record, r['Authorization #'], r['Visits used'], r.Renews])], [1, [['AU-0002', '', '', 'AU-0001'], ['AU-0001', 'number and dates removed', 4, '']]]);
+  assert.equal(JSON.stringify(s).includes('EMP9'), false);
 });
 
 test('summary and file name', () => {

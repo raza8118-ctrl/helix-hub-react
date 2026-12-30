@@ -93,7 +93,7 @@ export default function ClientCloseout({ client, row, sheets, user, onChanged })
         <div>{s.closed ? <Button size="sm" onClick={reopen} disabled={!!busy}>↩ Bring the client back</Button> : <Button size="sm" onClick={close} disabled={!s.canClose || !!busy}>Close client</Button>}</div>
       </Step>
 
-      <Step n={4} title="Wipe claim numbers and service dates" done={s.wiped}>
+      <Step n={4} title="Wipe claim and authorization numbers and their dates" done={s.wiped}>
         {s.wiped ? <div className="text-sm text-muted">Wiped {day(row.wiped_at)}: {Object.entries(row.wiped_counts ?? {}).filter(([, n]) => n > 0).map(([k, n]) => `${k} ${n}`).join(', ') || 'there was nothing to wipe'}.</div> : (
           <>
             <div className="text-sm text-muted">Empties them on every record of this client. Statuses, amounts and totals stay. {!s.canWipe ? 'Finish steps 2 and 3 first, including who confirmed it.' : added.length ? 'Some records were added after the file was made. Send the client a new file first (step 1).' : ''}</div>
@@ -108,7 +108,7 @@ export default function ClientCloseout({ client, row, sheets, user, onChanged })
             )}
           </>
         )}
-        {row?.text_refs?.length > 0 && <Notice tone="warn" icon="⚠">Text typed by staff still mentions a claim number in: {row.text_refs.join(', ')}. The wipe doesn’t change typed text, so correct these by hand.</Notice>}
+        {row?.text_refs?.length > 0 && <Notice tone="warn" icon="⚠">Text typed by staff still mentions a claim or authorization number in: {row.text_refs.join(', ')}. The wipe doesn’t change typed text, so correct these by hand.</Notice>}
       </Step>
 
       <Step n={5} title="Keep the proof" done={false}>

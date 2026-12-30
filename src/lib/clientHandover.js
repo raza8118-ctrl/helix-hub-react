@@ -12,6 +12,9 @@ import { ITEM_STATUSES as HANDOVER_STATUSES } from './handover';
 import { TRACKERS } from './medicareTrackers';
 import { ENROLL_STATUSES, ITEM_TYPES, PROVIDER_TYPES } from './credentialing';
 import { LEVELS, METHODS, STATUSES } from './appealTrackerCore';
+import { KINDS, STATUSES as AUTH_STATUSES } from './authTrackerCore';
+import { AUTH_FILLED, AUTH_WIPE } from './authTracker';
+import { AUTH_METHODS, AUTH_SERVICES } from './payerOptions';
 import { LIMIT_LABELS } from './deadlines';
 import { sopSteps } from './sops';
 import { handoverSheets, summaryRows, handoverFileName, removedCount, closeoutSteps, textsWith, proofLines, fileMadePatch } from './clientHandoverCore';
@@ -23,6 +26,7 @@ const LABELS = {
   item: ITEM_STATUSES, action: REMINDER_ACTIONS, query: QUERY_STATUSES, escalation: ESC_STATUSES, escalationType: ESC_TYPES, handover: HANDOVER_STATUSES,
   medicare: { adr: TRACKERS.adr.statuses, overpayment: TRACKERS.overpayment.statuses, rtp: TRACKERS.rtp.statuses },
   enrollment: ENROLL_STATUSES, expirable: ITEM_TYPES, providerType: PROVIDER_TYPES, level: LEVELS, method: METHODS, appeal: STATUSES,
+  auth: AUTH_STATUSES, authKind: KINDS, authService: AUTH_SERVICES, authMethod: AUTH_METHODS,
   limit: Object.entries(LIMIT_LABELS).map(([value, label]) => ({ value, label })),
 };
 
@@ -60,7 +64,7 @@ export async function loadHandover(client, user) {
   const mine = q => q.eq('client_id', id);
   const live = q => q.eq('client_id', id).eq('active', true);
   try {
-    const [worklists, itemsOwn, followups, queries, handoverItems, escalations, appeals, adrs, overpayments, rtps, remits, remitCodes, providers, sops, denialSteps, limits, portals, templates, formats, payers, codes, software, rates, plans] = await Promise.all([
+    const [worklists, itemsOwn, followups, queries, handoverItems, escalations, appeals, adrs, overpayments, rtps, remits, remitCodes, providers, sops, denialSteps, limits, portals, templates, formats, payers, codes, software, rates, plans, authorizations] = await Promise.all([
       all('worklists', 'id,client_id', q => q),
       all('worklist_items', 'id,claim_number,payer_id,payer_name,dos_from,dos_to,balance,deadline,follow_up,reason,status,cleared', live),
       all('followups', 'id,payer_id,claim_number,action,due_date,status,cleared', mine),
@@ -85,6 +89,7 @@ export async function loadHandover(client, user) {
       all('sop_software', 'id,name,portal_url', q => q),
       all('payer_rates', 'id,payer_id,plan_id,code,modifier,rate_type,amount,lesser_of,starts_on,ends_on,notes', live),
       all('payer_plans', 'id,plan_name', q => q),
+      all('authorizations', 'id,payer_id,service,kind,previous_id,auth_number,visits_requested,visits_approved,visits_used,starts_on,ends_on,renew_by,sent_on,sent_method,decision_due,decided_on,status,cleared', live),
     ]);
     // Claims saved without a client, on a worklist that belongs to this client
     const ids = list => list.map(r => r.id);
@@ -104,7 +109,7 @@ export async function loadHandover(client, user) {
     const byId = (list, value) => Object.fromEntries(list.map(r => [r.id, value(r)]));
     const sheets = handoverSheets({
       worklistItems: [...itemsOwn, ...itemsByList], followups, queries, handoverItems, escalations, appeals, adrs, overpayments, rtps, remits, remitCodes, providers, enrollments, expirables,
-      sops: sops.map(s => ({ ...s, steps: sopSteps(s).map(x => [x.text, x.tip && `Tip: ${x.tip}`].filter(Boolean).join('\n')) })), sopMedia, sopDocuments, denialSteps, limits, portals, rates,
+      sops: sops.map(s => ({ ...s, steps: sopSteps(s).map(x => [x.text, x.tip && `Tip: ${x.tip}`].filter(Boolean).join('\n')) })), sopMedia, sopDocuments, denialSteps, limits, portals, rates, authorizations,
     }, { payers: byId(payers, p => p.name), plans: byId(plans, p => p.plan_name), codes: byId(codes, c => c.code), software: byId(software, s => ({ name: s.name, url: s.portal_url })) }, LABELS);
     const looseLabels = ['Follow-ups', 'Escalations', 'Medicare ADRs', 'Medicare overpayments', 'RTP claims', 'Handover items', 'Credentialing providers'];
     logAudit({ actor: user, action: 'client_handover_view', entityType: 'client', entityId: id, details: { counts: Object.fromEntries(sheets.map(s => [s.name, s.rows.length])) } });
@@ -203,7 +208,7 @@ const CLAIM_TABLES = [
 const ITEM_FILLED = 'claim_number.not.is.null,dos_from.not.is.null,dos_to.not.is.null';
 const ref = (prefix, id) => `${prefix}-${String(id).padStart(4, '0')}`;
 
-/** Typed text that mentions one of the client's claim numbers (it isn't changed by the wipe). → ['Q-0012', …] */
+/** Typed text that mentions one of the client's claim or authorization numbers (it isn't changed by the wipe). → ['Q-0012', …] */
 async function findTextRefs(clientId, lists) {
   const mine = q => q.eq('client_id', clientId);
   const [items, listItems, queries, escalations, handoverItems, audits, adrs, ops, rtps, ...numbers] = await Promise.all([
@@ -212,6 +217,7 @@ async function findTextRefs(clientId, lists) {
     all('client_queries', 'id,question,answer', mine), all('escalations', 'id,title,details,resolution', mine), all('handover_items', 'id,what', mine),
     all('qa_audits', 'id,comment,dispute_reason,resolution_note', mine), all('medicare_adrs', 'id', mine), all('medicare_overpayments', 'id', mine), all('medicare_rtp_items', 'id', mine),
     ...CLAIM_TABLES.map(([t]) => all(t, 'id,claim_number', q => mine(q).not('claim_number', 'is', null))),
+    all('authorizations', 'id,claim_number:auth_number', q => mine(q).not('auth_number', 'is', null)),
   ]);
   const ids = list => list.map(r => r.id);
   const events = (tracker, list) => allIn('medicare_events', 'id,item_id,note', 'item_id', ids(list), q => q.eq('tracker', tracker).not('note', 'is', null));
@@ -232,7 +238,7 @@ async function findTextRefs(clientId, lists) {
 const must = ({ error, count }) => { if (error && !MISSING.includes(error.code)) throw error; return error ? 0 : count ?? 0; };
 
 /**
- * Empties claim numbers and service dates on this client's records. Rows, statuses and $ stay. Can't be undone.
+ * Empties claim numbers, authorization numbers and their dates on this client's records. Rows, statuses and $ stay. Can't be undone.
  * Marked as done only after checking that nothing is left; if it stops half way it can simply be run again.
  */
 export async function wipeClient(client, row, user) {
@@ -252,12 +258,14 @@ export async function wipeClient(client, row, user) {
     try {
       for (const narrow of itemQueries()) tally('Worklist claims', must(await narrow(db('worklist_items').update(item, { count: 'exact' })).or(ITEM_FILLED)));
       for (const [table, label] of CLAIM_TABLES) tally(label, must(await db(table).update({ claim_number: null, ...stamp }, { count: 'exact' }).eq('client_id', client.id).not('claim_number', 'is', null)));
+      tally('Authorizations', must(await db('authorizations').update({ ...AUTH_WIPE, ...stamp }, { count: 'exact' }).eq('client_id', client.id).or(AUTH_FILLED)));
     } finally {
       await saveRow(client, fresh, { wiped_counts: counts }, user);        // so a second run adds to it
     }
     let left = 0;
     for (const narrow of itemQueries()) left += must(await narrow(db('worklist_items').select('id', { count: 'exact', head: true })).or(ITEM_FILLED));
     for (const [table] of CLAIM_TABLES) left += must(await db(table).select('id', { count: 'exact', head: true }).eq('client_id', client.id).not('claim_number', 'is', null));
+    left += must(await db('authorizations').select('id', { count: 'exact', head: true }).eq('client_id', client.id).or(AUTH_FILLED));
     if (left) throw new Error('left');
 
     // The client's own worklists are closed, unless they still hold another client's claims

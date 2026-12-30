@@ -74,6 +74,8 @@ export const FEATURES = [
   { group: 'Tools', key: 'rates_manage', label: 'Contract rates (see and change)', defaultRoles: MANAGERS },
   // Appeal Tracker (11.2): everyone adds and works their own appeals; seeing and assigning others' is gated (supervisors: own team)
   { group: 'Tools', key: 'appeals_manage', label: 'Manage appeals (see and assign others’)', defaultRoles: MONITORS },
+  // Authorization Tracker (11.6): everyone adds and works their own; seeing and assigning others' is gated (supervisors: own team)
+  { group: 'Tools', key: 'auths_manage', label: 'Manage authorizations (see and assign others’)', defaultRoles: MONITORS },
   // Client Handover (11.3): the file with everything held for a leaving client; admins only by default
   { group: 'Tools', key: 'client_handover', label: 'Client Handover (export a client’s data)', defaultRoles: ADMINS,
     warning: 'Can download every claim number held for a client' },

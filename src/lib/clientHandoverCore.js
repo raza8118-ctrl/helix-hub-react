@@ -4,6 +4,7 @@
 import { RATE_TYPES, codeLabel } from './payerRatesCore.js';
 
 export const CLAIM_REMOVED = 'claim number removed';
+const AUTH_REMOVED = 'number and dates removed';
 const CELL_MAX = 32000;      // Excel refuses more than 32,767 characters in one cell
 
 const money = n => (n == null || n === '' ? '' : Math.round(Number(n) * 100) / 100);
@@ -55,6 +56,14 @@ export function handoverSheets(d, names, labels) {
     Appeal: ref('AP', r.id), 'Claim #': claim(r), Payer: payer(r), 'Denial code': r.denial_code ?? '', Level: label(labels.level, r.level), Status: label(labels.appeal, r.status),
     'Appealed $': money(r.amount), 'Won $': money(r.recovered), 'Denial date': day(r.denial_date), 'Send by': day(r.send_by), Sent: day(r.sent_on), 'Sent by': label(labels.method, r.sent_method),
     'Decision due': day(r.decision_due), Decided: day(r.decided_on),
+  }));
+
+  const authDone = r => ['denied', 'withdrawn', 'ended'].includes(r.status);
+  const auths = [...d.authorizations].sort((a, b) => authDone(a) - authDone(b) || a.id - b.id).map(r => ({
+    Record: ref('AU', r.id), 'Authorization #': r.auth_number || (r.cleared ? AUTH_REMOVED : ''), Payer: payer(r), Service: label(labels.authService, r.service), Type: label(labels.authKind, r.kind),
+    Renews: r.previous_id ? ref('AU', r.previous_id) : '', Status: label(labels.auth, r.status), 'Visits asked': r.visits_requested ?? '', 'Visits approved': r.visits_approved ?? '',
+    'Visits used': ['approved', 'partial', 'ended'].includes(r.status) ? r.visits_used : '', Starts: day(r.starts_on), Ends: day(r.ends_on), 'Renew by': day(r.renew_by),
+    Sent: day(r.sent_on), 'Sent by': label(labels.authMethod, r.sent_method), 'Decision due': day(r.decision_due), Decided: day(r.decided_on),
   }));
 
   const med = [];
@@ -110,6 +119,7 @@ export function handoverSheets(d, names, labels) {
     { name: 'Open work', rows: strip(openWork), open: openWork.length },
     { name: 'Finished work', rows: strip(finished), open: 0 },
     { name: 'Appeals', rows: appeals, open: d.appeals.filter(r => !appealDone(r)).length },
+    { name: 'Authorizations', rows: auths, open: d.authorizations.filter(r => !authDone(r)).length },
     { name: 'Medicare', rows: strip(med), open: med.filter(m => !m.done).length },
     { name: 'Remit totals', rows: remits, open: null },
     { name: 'Contract rates', rows: rates, open: null },
@@ -204,8 +214,8 @@ export function proofLines(h, { company, nameOf, day }) {
   ];
   if (h.wiped_at) {
     out.push({ label: 'Records wiped', value: counts(h.wiped_counts) });
-    out.push({ note: 'Wiped means the claim number and service date fields were emptied on this client’s records in Helix Hub. This can’t be undone. Statuses, other dates, dollar amounts and totals were kept.' });
-    if (h.text_refs?.length) out.push({ note: `When the fields were wiped, ${h.text_refs.length} record${h.text_refs.length === 1 ? '' : 's'} still mentioned a claim number in typed text.` });
+    out.push({ note: 'Wiped means the claim number, authorization number, service date and authorization date fields were emptied on this client’s records in Helix Hub. This can’t be undone. Statuses, other dates, dollar amounts and totals were kept.' });
+    if (h.text_refs?.length) out.push({ note: `When the fields were wiped, ${h.text_refs.length} record${h.text_refs.length === 1 ? '' : 's'} still mentioned a claim or authorization number in typed text.` });
   }
   out.push({ note: 'This page covers Helix Hub only. It doesn’t cover files already downloaded or sent, database backups, Work Allocation lists, or records saved without a client.' });
   return out;

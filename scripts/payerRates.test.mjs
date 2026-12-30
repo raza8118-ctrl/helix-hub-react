@@ -70,7 +70,7 @@ test('import: a different amount on the same start date needs overwrite', () => 
 
 test('status, and the handover sheet', () => {
   assert.deepEqual([r(1), r(1, { starts_on: '2027-01-01' }), r(1, { ends_on: '2026-06-29' }), r(1, { ends_on: '2026-06-30' }), r(1, { active: false })].map(x => rateState(x, '2026-06-30')), ['current', 'future', 'ended', 'current', 'off']);
-  const none = Object.fromEntries(['worklistItems', 'followups', 'queries', 'handoverItems', 'escalations', 'appeals', 'adrs', 'overpayments', 'rtps', 'remits', 'remitCodes', 'providers', 'enrollments', 'expirables', 'sops', 'sopMedia', 'sopDocuments', 'denialSteps', 'limits', 'portals'].map(k => [k, []]));
+  const none = Object.fromEntries(['worklistItems', 'followups', 'queries', 'handoverItems', 'escalations', 'appeals', 'adrs', 'overpayments', 'rtps', 'remits', 'remitCodes', 'providers', 'enrollments', 'expirables', 'sops', 'sopMedia', 'sopDocuments', 'denialSteps', 'limits', 'portals', 'authorizations'].map(k => [k, []]));
   const s = handoverSheets({ ...none, rates: [r(1, { plan_id: 5, amount: '85.5' })] }, { payers: { 2: 'Sample Plan' }, plans: { 5: 'Gold' }, codes: {}, software: {} }, { medicare: {} }).find(x => x.name === 'Contract rates');
   assert.deepEqual([s.rows[0].Payer, s.rows[0].Plan, s.rows[0].Rate, s.rows[0]['How it is paid']], ['Sample Plan', 'Gold', 85.5, 'Per visit']);
 });

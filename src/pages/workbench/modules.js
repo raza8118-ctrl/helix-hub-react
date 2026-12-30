@@ -180,6 +180,14 @@ export const WORKBENCH_MODULES = [
     ],
   },
   {
+    id: 'wb_authtrack', label: 'Authorizations', icon: '🔐', phase: 11,
+    purpose: 'Every authorization from “to send” to finished, with its renewal date and visits used. No patient names or IDs are saved.',
+    planned: [
+      'Renewals due, decisions overdue and visits running out',
+      'Decision and end dates from the payer’s auth rules',
+    ],
+  },
+  {
     id: 'wb_offboard', label: 'Client Handover', icon: '📤', phase: 11,
     purpose: 'One Excel file with everything held for a client who is leaving. Admins only.',
     planned: [
