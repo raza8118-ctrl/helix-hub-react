@@ -23,6 +23,16 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 
 ## ▶ Current step
 
+**Review checks after 11.3 (PO asked, 2026-12-30)**
+- **3Gen data change (PO "Yes, change them"):** payer_limits 2, 5, 8, 17 (corrected claim: Medicare CGS / Palmetto / NGS, BCBSTX PPO) now count from
+  "Date of service" instead of "Other" (which used the denial date = too late). Only the start date changed; 4 audit entries; the other 21 limits are
+  unchanged. NOT marked verified by us: CGS + BCBSTX still carry the starter-file date 2026-11-04, the other two have none. Aetna AFL (id 15) stays
+  "Other" = counted from the denial date, which is about right.
+- **Wipe coverage OK:** the live database has 12 claim number / service date fields in 10 tables; the wipe covers all of them.
+- **OPEN, not fixed (needs a plan + PO "Go"):** (1) client_handovers has only the "signed in to this company" rule, so any signed-in user could change
+  a record outside the screens; (2) a manager granted client_handover can't close a client, because clients needs masters_edit. Found in code +
+  live settings, not with a real manager sign-in. Until fixed: only admins do close-outs.
+
 **11.3 Client Handover (PO "Go" 2026-12-29) — Stage 1 APPROVED (PO "Approved, start Stage 2"), Stage 2 APPROVED (PO "Approved", 2026-12-29). STEP 11.3 DONE.** Admins only.
 - **Stage 2 result (2026-12-29):** migration 62 `20261230_client_handovers.sql` RUN 2026-12-29 (PO yes) for home / Test Co / Master; row rules verified same
   as appeals. ClientCloseout.jsx = 5 steps: file → sent + confirmed → close (undo) → wipe (type the name) → proof PDF (buildProofPdf in
@@ -102,7 +112,7 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
   database, audit entries. Lint 51 (all older), build OK, npm test 21/21. NOT checked: a real remit; a user without "Manage worklists"
   (rule checked in code only). Known limit: a claim already on another open worklist is not spotted.
 - **Existing rule noticed (unchanged):** a payer limit with a blank / "Other" start date counts from the denial date. 3Gen has 5 "Other"
-  (1 AFL, 4 CCTFL) and no blank ones.
+  (1 AFL, 4 CCTFL) and no blank ones. → The 4 CCTFL were fixed 2026-12-30, see "Review checks" at the top.
 - Test Co now holds 7 made-up payments and the worklist "Denials – REVIEW Client – Dec 28, 2026" for the PO to look at.
 - Next ideas from the market comparison (not on the roadmap yet, plan only when the PO names one): appeal tracker, root cause + prevention,
   underpayment finder, authorization tracker, provider checks (NPI / OIG), 2-step sign-in for all users, manager deadline alerts.
