@@ -23,15 +23,15 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 
 ## ▶ Current step
 
-**Client Handover permission fix (PO "Go" 2026-12-30) — IN PROGRESS. One stage, migration 63 (rules only, no data).**
+**Client Handover permission fix (PO "Go" 2026-12-30) — BUILT and on main, waiting for PO approval. One stage, migration 63 (rules only, no data).**
 - Plan: client_handovers may only be changed by admin / owner / people granted client_handover (managers NOT by default: joins the admin-only list in
   _may); one narrow function sets only clients.active, so a grantee can close / bring back but not edit a client; clientHandover.js calls it.
 - Order: build → wip → ask PO → run 63 → test roles in Test Co (inside the database, rolled back) → main. 63 must run BEFORE the code reaches main.
 - Not covered: signed-in staff can still read the record; claim tables keep the "signed in" rule.
-- **Migration 63 `20261231_client_handover_rules.sql` RUN 2026-12-30 (PO "Yes, run it").** Code is on wip only (9a08d07); main still has the old way,
-  which keeps working for admins. Role test in Test Co (made-up users, all undone): admin all OK; manager / team member WITH the grant = change
+- **Migration 63 `20261231_client_handover_rules.sql` RUN 2026-12-30 (PO "Yes, run it").** Role test in Test Co (made-up users, all undone): admin all OK; manager / team member WITH the grant = change
   record + close + bring back, rename refused; without it, supervisor and signed-out = refused; another company refused; payers / SOPs / claims as before.
-- LEFT: close + bring back once on the real page in Test Co (needs the PO to sign in as owner on localhost:5173/owner), then push to main.
+- Real page in Test Co as owner: bring back → file → sent + confirmed → close, all OK. Lint 51 (all older), build OK, npm test 39/39.
+  NOT checked: a real manager sign-in. Test Co: HANDOVER TEST Other Client is closed again and ready for the wipe step.
 
 **Review checks after 11.3 (PO asked, 2026-12-30)**
 - **3Gen data change (PO "Yes, change them"):** payer_limits 2, 5, 8, 17 (corrected claim: Medicare CGS / Palmetto / NGS, BCBSTX PPO) now count from
@@ -39,9 +39,9 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
   unchanged. NOT marked verified by us: CGS + BCBSTX still carry the starter-file date 2026-11-04, the other two have none. Aetna AFL (id 15) stays
   "Other" = counted from the denial date, which is about right.
 - **Wipe coverage OK:** the live database has 12 claim number / service date fields in 10 tables; the wipe covers all of them.
-- **OPEN, not fixed (needs a plan + PO "Go"):** (1) client_handovers has only the "signed in to this company" rule, so any signed-in user could change
+- **FIXED by migration 63 (see above):** (1) client_handovers has only the "signed in to this company" rule, so any signed-in user could change
   a record outside the screens; (2) a manager granted client_handover can't close a client, because clients needs masters_edit. Found in code +
-  live settings, not with a real manager sign-in. Until fixed: only admins do close-outs.
+  live settings, not with a real manager sign-in.
 
 **11.3 Client Handover (PO "Go" 2026-12-29) — Stage 1 APPROVED (PO "Approved, start Stage 2"), Stage 2 APPROVED (PO "Approved", 2026-12-29). STEP 11.3 DONE.** Admins only.
 - **Stage 2 result (2026-12-29):** migration 62 `20261230_client_handovers.sql` RUN 2026-12-29 (PO yes) for home / Test Co / Master; row rules verified same

@@ -107,7 +107,7 @@ Each added company has a copy of every table named `co_<code>__<table>`. The hom
 | `rcm_store` | Key/value store (see below) | `kv` helper |
 | `era_files`, `era_claims`, `era_adjustments` | Remits (835): one row per payment / claim / code; no patient details, claim numbers or dates of service | Remits (ERA) (`EraRemits.jsx`, `lib/era.js`, reader `lib/era835.js`) |
 | `appeals` | Tracked appeals: status, dates, $ appealed and won; claim # wiped 90 days after finishing; no patient details | Appeal Tracker (`AppealTracker.jsx`, `lib/appealTracker.js`, rules `lib/appealTrackerCore.js`) |
-| `client_handovers` | One row per handover of a leaving client: counts, dates sent / confirmed / closed / wiped; no claim numbers | Client Handover (`ClientHandover.jsx`, `ClientCloseout.jsx`, `lib/clientHandover.js`, rules `lib/clientHandoverCore.js`) |
+| `client_handovers` | One row per handover of a leaving client: counts, dates sent / confirmed / closed / wiped; no claim numbers. Changed only by admins / owner / the Client Handover grant (migration 63); clients are closed through `set_client_active` | Client Handover (`ClientHandover.jsx`, `ClientCloseout.jsx`, `lib/clientHandover.js`, rules `lib/clientHandoverCore.js`) |
 | `companies` | Company registry (not copied); since migration 34 also features (pages off), plan, seat_limit, pause_message, banner, session_version | Login, App, Owner Console |
 | `helix_company_private`, `helix_owner_log` | Owner-only: company contact / notes, log of every owner action (no API access — owner RPCs only; never copied) | Owner Console |
 | `helix_broadcasts` | Owner banners for all / chosen companies (readable, written by owner RPC; never copied) | App banners, Owner Console |
