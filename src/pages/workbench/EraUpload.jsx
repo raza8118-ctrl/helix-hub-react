@@ -3,9 +3,12 @@ import { db } from '../../lib/supabase';
 import { DEFAULT_TASKS, TEAMS } from '../../lib/constants';
 import { today } from '../../lib/helpers';
 import { readEraFiles, markSaved, missingCodes, saveEra, canSendDenials, sendDenials, PLB_LABELS } from '../../lib/era';
-import { totalsByCode, denialItems } from '../../lib/era835';
+import { totalsByCode } from '../../lib/era835';
+import { checkPayment, workItems } from '../../lib/underpaymentCore';
+import { forClient } from '../../lib/payerRates';
 import { findCode } from '../../lib/denials';
-import { Modal, Field, Table, Badge, Notice, Button, FormActions } from '../../components/ui';
+import UnderpaymentPreview from './UnderpaymentPreview';
+import { Modal, Field, Check, Table, Badge, Notice, Button, FormActions } from '../../components/ui';
 
 const usd = n => Number(n ?? 0).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
 const day = iso => iso ? new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '—';
@@ -13,7 +16,8 @@ const day = iso => iso ? new Date(`${iso}T00:00:00`).toLocaleDateString(undefine
 /**
  * ⬆ Upload remits (roadmap 11.1): client → 835 file(s) → preview → save. The files are read in this browser; only amounts
  * and codes are saved. A remit that is already saved is skipped. Stage 3: “Save + send” also makes a Smart Worklist from the
- * denied claims; it has to happen here, because claim numbers aren’t kept with the remit.
+ * denied claims; it has to happen here, because claim numbers aren’t kept with the remit. 11.4: each service line is
+ * compared with the client’s contract rates, and underpaid claims can go to the same worklist.
  */
 export default function EraUpload({ ctx, codes, saved, user, onClose, onDone }) {
   const [clientId, setClientId] = useState('');
@@ -26,6 +30,8 @@ export default function EraUpload({ ctx, codes, saved, user, onClose, onDone }) 
   const [countTask, setCountTask] = useState('');
   const [tasks, setTasks] = useState([]);
   const [unsent, setUnsent] = useState(null);     // remits saved, but their worklist failed: { payments, saved }
+  const [rates, setRates] = useState(null);       // { client, rows } — rows null = could not be read
+  const [withShort, setWithShort] = useState(true);
   const pickNo = useRef(0);
   const canSend = canSendDenials(user);
 
@@ -50,12 +56,23 @@ export default function EraUpload({ ctx, codes, saved, user, onClose, onDone }) 
   }
 
   const cid = clientId ? Number(clientId) : null;
+  useEffect(() => {
+    let alive = true;
+    if (!cid) return undefined;
+    forClient(cid).then(rows => { if (alive) setRates({ client: cid, rows }); });
+    return () => { alive = false; };
+  }, [cid]);
+  const ratesReady = !cid || rates?.client === cid;
+  const rateRows = ratesReady && cid ? rates.rows : null;
   const payments = useMemo(() => (read ? markSaved(read.payments, saved, cid) : []), [read, saved, cid]);
   const fresh = useMemo(() => payments.filter(p => !p.saved && !p.repeat), [payments]);
   const byCode = useMemo(() => totalsByCode(fresh).filter(t => t.is_denial), [fresh]);
   const missing = useMemo(() => missingCodes(fresh, codes), [fresh, codes]);
-  const toSend = useMemo(() => denialItems(fresh, cid), [fresh, cid]);
-  const suggested = `Denials – ${ctx.clients.find(c => c.id === cid)?.name ?? 'client'} – ${day(today())}`;
+  const checks = useMemo(() => (rateRows ? fresh.map(p => checkPayment(p, rateRows, cid)) : []), [fresh, rateRows, cid]);
+  const toSend = useMemo(() => workItems(fresh, checks, cid, withShort), [fresh, checks, cid, withShort]);
+  const shortClaims = checks.reduce((s, c) => s + c.counts.short, 0);
+  const deniedClaims = fresh.reduce((s, p) => s + p.denied_claims.length, 0);
+  const suggested = `${!withShort || !shortClaims ? 'Denials' : deniedClaims ? 'Denials and underpayments' : 'Underpayments'} – ${ctx.clients.find(c => c.id === cid)?.name ?? 'client'} – ${day(today())}`;
   const sum = k => fresh.reduce((s, p) => s + p[k], 0);
   const activePayers = ctx.payers.filter(p => p.active !== false);
   const payees = [...new Set(payments.map(p => p.payee_name).filter(Boolean))];
@@ -68,11 +85,11 @@ export default function EraUpload({ ctx, codes, saved, user, onClose, onDone }) 
   }));
 
   /** Makes the worklist from payments that are saved. → true when done (or partly done, with a message). */
-  async function send(list, saved, stay) {
-    setBusy('Sending the denied claims…');
-    const r = await sendDenials(list, cid, { name: wlName.trim() || suggested, team, countTask }, user);
+  async function send(items, saved, stay) {
+    setBusy('Sending the claims…');
+    const r = await sendDenials(items, cid, { name: wlName.trim() || suggested, team, countTask }, user);
     setBusy('');
-    if (r.error) { setUnsent({ payments: list, saved }); return false; }
+    if (r.error) { setUnsent({ items, saved }); return false; }
     setUnsent(null);
     onDone({ saved, ...r, worklist: wlName.trim() || suggested, stay });
     return true;
@@ -80,16 +97,18 @@ export default function EraUpload({ ctx, codes, saved, user, onClose, onDone }) 
 
   async function save(withWorklist) {
     if (!cid) return setError('Choose the client these remits are for.');
+    if (!rateRows) return setError('The contract rates could not be read. Close this window and try again.');
     setError(''); setBusy('Saving… 0%');
-    const list = fresh;
-    const r = await saveEra(list, cid, user, pct => setBusy(`Saving… ${pct}%`));
+    const list = fresh, listChecks = checks;
+    const r = await saveEra(list, listChecks, cid, user, pct => setBusy(`Saving… ${pct}%`));
     setBusy('');
     const failed = new Set(r.failed.map(x => x.fingerprint));
     // keep only what still has to be saved, so pressing Save again never repeats a payment (the rest leaves the memory)
     setRead(x => (failed.size ? { ...x, payments: x.payments.filter(p => failed.has(p.fingerprint)) } : null));
     if (failed.size) setError(`${r.saved} saved, ${failed.size} not saved. ${r.failed[0].error}`);
-    const done = list.filter(p => !failed.has(p.fingerprint));
-    if (withWorklist && denialItems(done, cid).length) return send(done, r.saved, failed.size > 0);
+    const ok = p => !failed.has(p.fingerprint);
+    const items = withWorklist ? workItems(list.filter(ok), listChecks.filter((_, i) => ok(list[i])), cid, withShort) : [];
+    if (items.length) return send(items, r.saved, failed.size > 0);
     if (r.saved) onDone({ saved: r.saved, stay: failed.size > 0 });
   }
 
@@ -104,7 +123,7 @@ export default function EraUpload({ ctx, codes, saved, user, onClose, onDone }) 
         </Notice>
         <FormActions>
           <Button onClick={close} disabled={saving}>Close without a worklist</Button>
-          <Button variant="primary" onClick={() => send(unsent.payments, unsent.saved, !!read)} disabled={saving}>{saving ? busy : 'Try again'}</Button>
+          <Button variant="primary" onClick={() => send(unsent.items, unsent.saved, !!read)} disabled={saving}>{saving ? busy : 'Try again'}</Button>
         </FormActions>
       </Modal>
     );
@@ -124,7 +143,7 @@ export default function EraUpload({ ctx, codes, saved, user, onClose, onDone }) 
           <input type="file" multiple accept=".835,.txt,.edi,.era,.x12,.dat,.rmt" onChange={e => pick(e.target.files)} disabled={saving} />
         </Field>
       </div>
-      <Notice icon="🔒">The files are read on this computer. Patient names and IDs are never saved. Claim numbers and dates of service are only kept if you send denied claims to the Smart Worklist, which wipes them after 90 days.</Notice>
+      <Notice icon="🔒">The files are read on this computer. Patient names and IDs are never saved. Claim numbers and dates of service are only kept if you send claims to the Smart Worklist, which wipes them after 90 days.</Notice>
 
       {busy === 'reading' && <p className="text-muted">Reading…</p>}
       {read?.errors.map(e => <Notice key={e.name} tone="bad" icon="⚠"><b>{e.name}:</b> {e.message}</Notice>)}
@@ -193,10 +212,17 @@ export default function EraUpload({ ctx, codes, saved, user, onClose, onDone }) 
         </>
       )}
 
+      {fresh.length > 0 && cid && (!ratesReady ? <p className="text-muted">Checking the contract rates…</p>
+        : !rateRows ? <Notice tone="bad" icon="⚠">The contract rates could not be read. Close this window and try again.</Notice>
+          : <UnderpaymentPreview checks={checks} />)}
+
+      {fresh.length > 0 && shortClaims > 0 && canSend && (
+        <Check checked={withShort} disabled={saving} onChange={e => setWithShort(e.target.checked)}>Also send the {shortClaims} underpaid claim{shortClaims === 1 ? '' : 's'} to the Smart Worklist</Check>
+      )}
       {fresh.length > 0 && toSend.length > 0 && (canSend ? (
         <div>
           <p className="text-sm" style={{ marginBottom: 8 }}>
-            <b>{toSend.length} denied claim{toSend.length === 1 ? '' : 's'}</b> can go to the Smart Worklist, {usd(toSend.reduce((s, i) => s + i.balance, 0))} in total. Priorities and appeal deadlines are worked out for you.
+            <b>{toSend.length} claim{toSend.length === 1 ? '' : 's'}</b> can go to the Smart Worklist, {usd(toSend.reduce((s, i) => s + i.balance, 0))} in total. Priorities and appeal deadlines are worked out for you.
             {toSend.some(i => !i.payer_id) && ' Claims from payers not in the directory get no deadline.'}
           </p>
           <div className="row" style={{ gap: 12, flexWrap: 'wrap', alignItems: 'flex-start' }}>
@@ -218,15 +244,15 @@ export default function EraUpload({ ctx, codes, saved, user, onClose, onDone }) 
           </div>
         </div>
       ) : (
-        <p className="text-sm text-muted">{toSend.length} denied claim{toSend.length === 1 ? '' : 's'} could go to the Smart Worklist. That needs “Manage worklists” access, so ask your supervisor to upload this file if you want them sent.</p>
+        <p className="text-sm text-muted">{toSend.length} claim{toSend.length === 1 ? '' : 's'} (denied or underpaid) could go to the Smart Worklist. That needs “Manage worklists” access, so ask your supervisor to upload this file if you want them sent.</p>
       ))}
 
       {error && <Notice tone="bad" icon="⚠">{error}</Notice>}
       </div>
       <FormActions>
         <Button onClick={onClose} disabled={saving}>Cancel</Button>
-        {canSend && toSend.length > 0 && <Button onClick={() => save(false)} disabled={!!busy}>Save only</Button>}
-        <Button variant="primary" onClick={() => save(canSend && toSend.length > 0)} disabled={!!busy || !fresh.length}>
+        {canSend && toSend.length > 0 && <Button onClick={() => save(false)} disabled={!!busy || !ratesReady}>Save only</Button>}
+        <Button variant="primary" onClick={() => save(canSend && toSend.length > 0)} disabled={!!busy || !fresh.length || !ratesReady}>
           {saving ? busy : canSend && toSend.length > 0 ? `Save + send ${toSend.length} to the worklist` : `Save ${fresh.length || ''} payment${fresh.length === 1 ? '' : 's'}`}
         </Button>
       </FormActions>

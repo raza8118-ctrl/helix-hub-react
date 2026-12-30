@@ -93,7 +93,7 @@ export function denialTrends(claims, { payers, clients, codes }) {
   }
   const byCode = [...codeCounts.entries()].map(([code, count]) => {
     const lib = codes.find(x => normCode(x.code) === codeKey(code));
-    return { code, count, reason: lib?.plain_reason ?? lib?.official_text ?? '' };
+    return { code, count, reason: lib?.plain_reason ?? lib?.official_text ?? (code === 'UNDERPAID' ? 'Paid less than the contract rate' : '') };
   }).sort((a, b) => b.count - a.count);
   const total = { count: claims.length, amount: claims.reduce((t, c) => t + amountOf(c), 0), withCode };
   return { total, byPayer, byClient, weeks, byCode };

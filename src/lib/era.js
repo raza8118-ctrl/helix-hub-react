@@ -7,7 +7,7 @@ import { logAudit } from './audit';
 import { hasAccess } from './access';
 import { findCode } from './denials';
 import { matchPayerName, addDeadlines, saveWorklist } from './worklist';
-import { parse835, totalsByCode, denialItems } from './era835';
+import { parse835, totalsByCode } from './era835';
 
 export const canManageEra = user => hasAccess(user, 'era_manage');
 const MAX_MB = 50;
@@ -87,7 +87,7 @@ async function insertAll(table, rows, onRows) {
  * Saves one payment. It only counts once every row has arrived (status 'saving' → 'saved'); if something fails it is
  * marked failed and inactive, so half a remit is never in the totals. → { ok } or { error }.
  */
-async function savePayment(p, clientId, user, onRows) {
+async function savePayment(p, check, clientId, user, onRows) {
   const rows = await S.set('era_files', {
     client_id: clientId, payer_id: p.payer_id, payer_name: p.payer_name?.slice(0, 120) ?? null, paid_on: p.paid_on, method: p.method,
     payment_total: p.payment_total, provider_adj: p.provider_adj, provider_codes: p.provider_codes, claim_count: p.claim_count,
@@ -102,24 +102,29 @@ async function savePayment(p, clientId, user, onRows) {
     patient_resp: c.patient_resp, denied: c.denied,
   }));
   const adjustments = p.claims.flatMap(c => c.adjustments.map(a => ({ ...base, claim_no: c.claim_no, ...a })));
-  const all = await insertAll('era_claims', claims, onRows) && await insertAll('era_adjustments', adjustments, onRows);
+  const all = await insertAll('era_claims', claims, onRows) && await insertAll('era_adjustments', adjustments, onRows)
+    && await insertAll('era_rate_checks', checkRows(check).map(r => ({ ...base, ...r })), onRows);
   const done = all && await S.update('era_files', { status: 'saved', updated_at: now() }, { id });
   if (!done?.length) {
     await S.update('era_files', { status: 'failed', active: false, updated_at: now() }, { id });
     return { error: 'Not everything arrived, so this payment was not counted. Please upload it again.' };
   }
   logAudit({ actor: user, action: 'era_upload', entityType: 'era_file', entityId: id,
-    details: { client_id: clientId, payer_id: p.payer_id, claims: p.claim_count, denied: p.denied_count, partial: p.partial_count, balanced: p.balanced } });
+    details: { client_id: clientId, payer_id: p.payer_id, claims: p.claim_count, denied: p.denied_count, partial: p.partial_count, balanced: p.balanced, underpaid: check?.counts.short ?? 0, short: check?.short ?? 0 } });
   return { ok: true };
 }
 
-/** Saves every payment in turn. → { saved, failed: [{ payer_name, error }] } */
-export async function saveEra(payments, clientId, user, onProgress) {
-  const total = payments.reduce((s, p) => s + p.claims.length + p.claims.reduce((n, c) => n + c.adjustments.length, 0), 0);
+/** Rows of the contract rate check that are saved with the remit. A client without any contract rates has none. */
+const checkRows = check => (check?.hasRates ? check.claims.flatMap(c => c.rows.map(r => ({ claim_no: c.claim_no, ...r }))) : []);
+
+/** Saves every payment in turn (checks[i] = the contract rate check of payments[i]). → { saved, failed: [{ payer_name, error }] } */
+export async function saveEra(payments, checks, clientId, user, onProgress) {
+  const total = payments.reduce((s, p) => s + p.claims.length + p.claims.reduce((n, c) => n + c.adjustments.length, 0), 0)
+    + checks.reduce((s, c) => s + checkRows(c).length, 0);
   let done = 0, saved = 0;
   const failed = [];
-  for (const p of payments) {
-    const r = await savePayment(p, clientId, user, n => { done += n; onProgress?.(total ? Math.round((done / total) * 100) : 100); });
+  for (const [i, p] of payments.entries()) {
+    const r = await savePayment(p, checks[i], clientId, user, n => { done += n; onProgress?.(total ? Math.round((done / total) * 100) : 100); });
     if (r.ok) saved++; else failed.push({ fingerprint: p.fingerprint, payer_name: p.payer_name, error: r.error });
   }
   return { saved, failed };
@@ -129,11 +134,11 @@ export async function saveEra(payments, clientId, user, onProgress) {
 export const canSendDenials = user => hasAccess(user, 'worklist_manage');
 
 /**
- * Makes one Smart Worklist from the denied claims of saved payments, with the usual deadlines.
+ * Makes one Smart Worklist from the denied (and underpaid) claims of saved payments, with the usual deadlines.
+ * items = workItems() of those payments.
  * → { sent, expected } or { error } (nothing was made, safe to try again).
  */
-export async function sendDenials(payments, clientId, { name, team, countTask }, user) {
-  const items = denialItems(payments, clientId);
+export async function sendDenials(items, clientId, { name, team, countTask }, user) {
   if (!items.length) return { sent: 0, expected: 0 };
   let wl;
   try {

@@ -28,7 +28,7 @@ test('reads payments, claims and outcomes', () => {
 
 test('patient details never leave the reader; claim numbers and dates only in denied_claims', () => {
   const { payments } = parse835(wrap(`${BODY}PLB*1999999984*20261231*WO:FAKEICN009*0~`));
-  const out = JSON.stringify(payments.map(p => ({ ...p, canonical: undefined, denied_claims: undefined })));
+  const out = JSON.stringify(payments.map(p => ({ ...p, canonical: undefined, denied_claims: undefined, service: undefined })));
   for (const s of ['FAKENAME', 'TESTY', 'FAKEMEMBER', 'FAKEACCT', 'FAKEICN', '20261103', '2026-11-03', '20261104']) assert.ok(!out.includes(s), s);
   // Only the denied and the partly denied claim, only the payer's claim number and the service dates
   assert.deepEqual(payments[0].denied_claims, [
@@ -41,6 +41,16 @@ test('routine adjustments and negative amounts are not denials', () => {
   const { payments: [p] } = parse835(wrap(`${head('1176')}CLP*X*1*1000*1176*0*MB*Y~CAS*CO*45*100**253*24~CAS*CO*94*-300~CLP*X*1*90*0*90*MB*Y~CAS*PR*1*90~`));
   assert.deepEqual(p.claims.map(c => [c.outcome, c.denied]), [['paid', 0], ['zero', 0]]);
   assert.equal(p.balanced, true);
+});
+
+test('CO-279 on a paid line is a price cut; on an unpaid line it is a denial', () => {
+  const claim = (status, paid, lines) => `CLP*X*${status}*400.01*${paid}*0*MB*Y~${lines}`;
+  const paid = claim(1, '177.79', 'SVC*NU:0421*400*177.79**1~CAS*CO*279*218.58**253*3.63~SVC*NU:0421*0.01*0**1~CAS*CO*279*.01~');
+  const unpaid = claim(1, '0', 'SVC*NU:0421*400.01*0**1~CAS*CO*279*400.01~');
+  const { payments: [p] } = parse835(wrap(`${head('177.79')}${paid}${unpaid}`));
+  assert.deepEqual(p.claims.map(c => [c.outcome, c.denied]), [['paid', 0], ['denied', 400.01]]);
+  assert.equal(p.balanced, true);
+  assert.equal(p.service[0].lines[0].allowed, 181.42);
 });
 
 test('OA-23 (primary payer already paid) is routine; a real denial beside it still counts', () => {

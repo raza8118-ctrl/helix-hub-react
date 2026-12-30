@@ -2,10 +2,16 @@
 // PHI: names (NM1), member IDs, patient account numbers (CLP01) and free text are never picked out of the file, so they
 // can't reach the preview, the database or the logs. The payer's claim number (CLP07) and dates of service are picked out
 // ONLY for denied claims, ONLY into payment.denied_claims (memory), for "Send to the Smart Worklist" (Stage 3), which keeps
-// them under its own 90-day rule. They are never saved with the remit.
+// them under its own 90-day rule. They are never saved with the remit. The same goes for payment.service (roadmap 11.4):
+// every claim's service lines with their dates, in memory only, to compare them with the contract rates.
 
 /** Everyday adjustments that are not denials (PO 2026-12-28). OA-23 = what an earlier payer already paid or adjusted. */
 export const ROUTINE = new Set(['CO-45', 'PR-1', 'PR-2', 'PR-3', 'CO-253', 'OA-23']);
+/**
+ * CO-279 (not a preferred network provider) on something that was paid = the payer's price cut, not a denial (PO 2026-12-30).
+ * On an unpaid line it stays a denial, except on a penny line (billed $0.01 for information) of a claim that was paid.
+ */
+const isPriceCut = (code, line, claim) => code === 'CO-279' && claim.paid > 0 && (!line || line.paid > 0 || line.billed <= 1);
 const PATIENT_SHARE = new Set(['PR-1', 'PR-2', 'PR-3']);
 
 export const OUTCOME_LABELS = {
@@ -64,7 +70,7 @@ function finishClaim(c, no) {
   for (const a of all) {
     const code = `${a.group}-${a.reason}`;
     // A negative amount adds money back (e.g. paid above charges on home health episodes) — never a denial
-    const isDenial = !noDenials && a.amount > 0 && !ROUTINE.has(code);
+    const isDenial = !noDenials && a.amount > 0 && !ROUTINE.has(code) && !isPriceCut(code, a.line, c);
     if (isDenial) denied += a.amount;
     if (PATIENT_SHARE.has(code)) share += a.amount;
     const remarks = [...(a.line ? a.line.remarks : c.remarks)].sort();
@@ -88,15 +94,35 @@ function finishClaim(c, no) {
   };
 }
 
+/** A claim's service lines for the contract rate check (lib/underpaymentCore.js). Memory only: it has dates and the claim number. */
+function serviceOf(c, no) {
+  const from = c.from ?? c.lineFrom;
+  const code = a => `${a.group}-${a.reason}`;
+  return {
+    claim_no: no, claim_number: c.number, dos_from: from, dos_to: c.to ?? c.lineTo ?? from, status: c.status, paid: money(c.paid),
+    secondary: ['2', '3', '20', '21'].includes(c.status) || [...c.adj, ...c.lines.flatMap(l => l.adj)].some(a => code(a) === 'OA-23'),
+    // An adjustment on the whole claim (not the patient's share or sequestration) can't be put on a line
+    claim_level: c.adj.some(a => a.amount !== 0 && !PATIENT_SHARE.has(code(a)) && code(a) !== 'CO-253'),
+    lines: c.lines.map(l => ({
+      proc: l.proc, rev: l.rev, mods: l.mods, units: l.units, date: l.date ?? c.from, billed: money(l.billed), paid: money(l.paid),
+      // What the payer allowed = paid + the patient's share + sequestration. The remit's own "allowed" amount differs per payer.
+      allowed: money(l.paid + l.adj.filter(a => PATIENT_SHARE.has(code(a)) || code(a) === 'CO-253').reduce((s, a) => s + a.amount, 0)),
+      denied: l.adj.some(a => a.amount > 0 && !ROUTINE.has(code(a)) && !isPriceCut(code(a), l, c)),
+      balanced: l.billed - l.adj.reduce((s, a) => s + a.amount, 0) === l.paid,
+    })),
+  };
+}
+
 /** One ST…SE set → one payment. */
 function readPayment(segments, sub) {
-  const p = { payer_name: null, payee_name: null, trace: null, method: null, paid_on: null, total: 0, plb: [], claims: [], denied_claims: [] };
+  const p = { payer_name: null, payee_name: null, trace: null, method: null, paid_on: null, total: 0, plb: [], claims: [], denied_claims: [], service: [] };
   let claim = null, line = null;
   const addRemark = v => { const r = cleanCode(v, 6); if (r) (line ?? claim)?.remarks.add(r); };
   const close = () => {
     if (claim) {
       const c = finishClaim(claim, p.claims.length + 1);
       p.claims.push(c);
+      p.service.push(serviceOf(claim, c.claim_no));
       if (c.outcome === 'denied' || c.outcome === 'partial') {
         const from = claim.from ?? claim.lineFrom;
         p.denied_claims.push({ claim_no: c.claim_no, claim_number: claim.number, dos_from: from, dos_to: claim.to ?? claim.lineTo ?? from });
@@ -112,6 +138,7 @@ function readPayment(segments, sub) {
     else if (['472', '150', '151'].includes(kind)) {
       if (!claim.lineFrom || iso < claim.lineFrom) claim.lineFrom = iso;
       if (!claim.lineTo || iso > claim.lineTo) claim.lineTo = iso;
+      if (line && kind !== '151') line.date ??= iso;
     }
   };
   for (const f of segments) {
@@ -133,8 +160,10 @@ function readPayment(segments, sub) {
       case 'CAS': if (claim) (line ?? claim).adj.push(...readCas(f)); break;
       case 'SVC': {
         if (!claim) break;
-        const [kind, code] = (f[1] ?? '').split(sub);
-        line = { proc: kind === 'NU' ? null : cleanCode(code, 11), rev: cleanCode(kind === 'NU' ? code : f[4], 4), allowed: null, remarks: new Set(), adj: [] };
+        const [kind, code, ...mods] = (f[1] ?? '').split(sub);
+        const units = Number(f[5]);
+        line = { proc: kind === 'NU' ? null : cleanCode(code, 11), rev: cleanCode(kind === 'NU' ? code : f[4], 4), allowed: null, remarks: new Set(), adj: [],
+          mods: kind === 'NU' ? [] : mods.slice(0, 4).map(m => cleanCode(m, 2)).filter(Boolean), units: f[5] && Number.isFinite(units) ? units : 1, billed: cents(f[2]), paid: cents(f[3]), date: null };
         claim.lines.push(line);
         break;
       }
@@ -166,7 +195,7 @@ function readPayment(segments, sub) {
     payer_name: p.payer_name, payee_name: p.payee_name, trace: p.trace, method: p.method, paid_on: p.paid_on,
     payment_total: money(p.total), provider_adj: money(plbTotal),
     provider_codes: Object.entries(byCode).map(([code, c]) => ({ code, amount: money(c) })),
-    claims: p.claims, denied_claims: p.denied_claims, claim_count: p.claims.length,
+    claims: p.claims, denied_claims: p.denied_claims, service: p.service, claim_count: p.claims.length,
     denied_count: p.claims.filter(c => c.outcome === 'denied').length,
     partial_count: p.claims.filter(c => c.outcome === 'partial').length,
     billed: sum('billed'), paid: sum('paid'), denied: sum('denied'),

@@ -68,7 +68,7 @@ export default function EraRemits({ user }) {
           {done.saved} payment{done.saved === 1 ? '' : 's'} saved.
           {done.sent != null && (
             <>
-              {' '}{done.sent < done.expected ? `Only ${done.sent} of ${done.expected}` : done.sent} denied claim{done.sent === 1 ? '' : 's'} went to the worklist “{done.worklist}”.{' '}
+              {' '}{done.sent < done.expected ? `Only ${done.sent} of ${done.expected}` : done.sent} claim{done.sent === 1 ? '' : 's'} went to the worklist “{done.worklist}”.{' '}
               <LinkButton onClick={() => window.dispatchEvent(new CustomEvent('helix:open-tab', { detail: 'wb_worklist' }))}>Open the Smart Worklist</LinkButton> and choose Manage worklists to assign them.
             </>
           )}

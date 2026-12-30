@@ -32,7 +32,8 @@ const setEnd = async (id, ends_on, user) => {
   const { data, error } = await db('payer_rates').update({ ends_on, updated_by: user.emp_id, updated_at: now() }).eq('id', id).select('id');
   return !error && data?.length === 1;
 };
-const forClient = async id => { const r = await all('payer_rates', '*', q => q.eq('client_id', id)); return Array.isArray(r) ? r : null; };
+/** One client's rates, or null when they could not be read. */
+export const forClient = async id => { const r = await all('payer_rates', '*', q => q.eq('client_id', id)); return Array.isArray(r) ? r : null; };
 
 /** Adds a rate (ending the one it replaces) or changes one. Checked again against what is saved now. → { row } or { error }. */
 export async function saveRate(form, item, user) {
