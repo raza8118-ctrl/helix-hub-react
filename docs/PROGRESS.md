@@ -23,6 +23,12 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 
 ## ▶ Current step
 
+**Client Handover permission fix (PO "Go" 2026-12-30) — IN PROGRESS. One stage, migration 63 (rules only, no data).**
+- Plan: client_handovers may only be changed by admin / owner / people granted client_handover (managers NOT by default: joins the admin-only list in
+  _may); one narrow function sets only clients.active, so a grantee can close / bring back but not edit a client; clientHandover.js calls it.
+- Order: build → wip → ask PO → run 63 → test roles in Test Co (inside the database, rolled back) → main. 63 must run BEFORE the code reaches main.
+- Not covered: signed-in staff can still read the record; claim tables keep the "signed in" rule.
+
 **Review checks after 11.3 (PO asked, 2026-12-30)**
 - **3Gen data change (PO "Yes, change them"):** payer_limits 2, 5, 8, 17 (corrected claim: Medicare CGS / Palmetto / NGS, BCBSTX PPO) now count from
   "Date of service" instead of "Other" (which used the denial date = too late). Only the start date changed; 4 audit entries; the other 21 limits are
