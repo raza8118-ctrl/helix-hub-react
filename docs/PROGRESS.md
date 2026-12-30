@@ -4,7 +4,7 @@
 what still has to be done, so work can continue even if a session ends mid-step.
 Updated at the start of every step (approved plan) and at the end (result).
 
-_Last updated: 2026-12-30. Roadmap done except 9.4 (needs BAAs + compliance) and 10.4 (later). Migrations 1–66 run (6 skipped, replaced by 42). See "What is still open" below._
+_Last updated: 2026-12-30. Roadmap done except 9.4 (needs BAAs + compliance) and 10.4 (later). Migrations 1–67 run (6 skipped, replaced by 42). See "What is still open" below._
 
 ---
 
@@ -18,9 +18,9 @@ _Last updated: 2026-12-30. Roadmap done except 9.4 (needs BAAs + compliance) and
 
 ## 📋 What is still open (checked 2026-12-30)
 
-**IN PROGRESS (PO "Go" 2026-12-30; ask again before running the migration):** nightly 90-day wipe for every module. Today only the Smart Worklist is wiped by a nightly job (migration 35; 60 clean nights).
-Client Queries, Escalations, Handover, Medicare, QA, Follow-ups, Appeals and Authorizations are wiped only when someone opens the page, and Follow-ups only for the person who opens it.
-Plan: migration 67 `20270104_nightly_wipe.sql` = one function with the same rules as the pages, for every company, run nightly; one Audit Log line per company with counts; nothing deleted. No app change.
+**Nightly 90-day wipe for every module: DONE 2026-12-30** (PO "Go", then "Yes, run it"; migration 67 `20270104_nightly_wipe.sql`). `rcm.clear_old_details()` runs at 02:45 UTC (job `helix-details-auto-clear`),
+with the pages' own rules, for home + every company. Audit Log: one line per company and module with the count, by "Helix Hub (automatic)"; a table that fails is logged as `auto_clear_failed` and doesn't stop the rest.
+Tried first on made-up rows in all 10 Test Co tables and undone: only details older than 90 days wiped. Real run: 0 cleared, 0 failed. To check: the first scheduled night (2026-12-31 02:45 UTC). A new module with claim details must be added to this function.
 
 **Needs the PO:** Supabase BAA before real claims, remits or authorizations · in 3Gen: clients (0 active), auth rules (0), contract rates (0) · one real 835 with "Save only" · owner 2-step on ·
 revoke the old Anthropic key · check the four corrected-claim limits · Work Allocation / Ask Helix on or off in 3Gen · a manager and a supervisor sign-in (Test Co has neither).
@@ -2996,6 +2996,7 @@ in the Owner Console. New migrations go at the end of this list, marked “not r
 64. `supabase/migrations/20270101_payer_rates.sql` (Contract Rates, 11.4) — run 2026-12-30.
 65. `supabase/migrations/20270102_era_rate_checks.sql` (underpayment results, 11.4) — run 2026-12-30.
 66. `supabase/migrations/20270103_authorizations.sql` (Authorization Tracker, 11.6) — run 2026-12-30.
+67. `supabase/migrations/20270104_nightly_wipe.sql` (nightly 90-day wipe for every module) — run 2026-12-30.
 
 The app hides/disables a feature until its migration has been run, so code can deploy first.
 
