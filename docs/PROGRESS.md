@@ -23,7 +23,7 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 
 ## ▶ Current step
 
-**11.4 Underpayment Finder (PO "Go" 2026-12-30) — Stage 1 BUILT + TESTED, waiting for PO approval. Stages 2 and 3 not started.** Three stages, PO approval after each; ask before each migration.
+**11.4 Underpayment Finder (PO "Go" 2026-12-30) — Stage 1 DONE (PO "proceed further", 2026-12-30). Stage 2 IN PROGRESS.** Three stages, PO approval after each; ask before each migration.
 - **Why:** compares the ALLOWED amount per service line with the contracted rate. Saved remits have no service lines, so the check runs during upload.
 - **Stage 1 — Contract Rates page** (Claims & denials): client, payer, plan (optional), service code, modifier, rate type (per visit / per unit / per day /
   percent of billed), amount, start + end date, "lower of billed or contract". By hand or Excel through Smart Import (template). A new rate ends the
@@ -38,6 +38,11 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
   (new, overwrite, errors, zero of 0421), handover rows, activity log, phone width. Lint 51 (as before), build OK, tests 47/47. NOT tested: a real manager sign-in, a real fee schedule.
 - **Stage 2 — check at upload:** Short / Matches / Paid more / Can't check + why. Skips denied lines, secondary payments, reversals; ignores < $1.00.
   Short claims → Smart Worklist with claim number + service dates under the same 90-day wipe (PO told). Migration 65: results without identifiers.
+- **Stage 2 decisions from the PO's sample files (2026-12-30; patient details were masked, nothing from the files is in the repo):**
+  (1) CO-279 on a line that has an allowed amount and was paid = a price cut, not a denial (PO); on an unpaid line it stays a denial. Changes how NEW remits count.
+  (2) 835 files first; reading PDF EOBs = a separate step, plan it after 11.4 (PO). (3) The rate sheet is only a sample: use it in Test Co as useful (PO).
+  (4) Seen in the EOB: therapy G-codes come with 2-4 units (15 minutes each) for ONE visit, so a "per visit" rate is never multiplied by units.
+  (5) Payers may bill by revenue code (0421) while the contract lists G-codes: such a line is "Can't check: no rate", never guessed.
 - **Stage 3 — results:** dollars short by payer / client / code, Excel, lines that couldn't be checked, dollars recovered.
 - **Not covered:** Medicare home health episodes (PDGM) and percent-of-Medicare contracts.
 - 3Gen has 0 active clients and 0 remits (2026-12-30): real use needs clients + rates + signed Supabase BAA. Build / test with made-up data in Test Co.
