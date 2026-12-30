@@ -23,7 +23,7 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 
 ## ▶ Current step
 
-**11.4 Underpayment Finder (PO "Go" 2026-12-30) — Stage 1 DONE (PO "proceed further", 2026-12-30). Stage 2 DONE (PO "proceed", 2026-12-30). Stage 3 IN PROGRESS.** Three stages, PO approval after each; ask before each migration.
+**11.4 Underpayment Finder (PO "Go" 2026-12-30) — Stage 1 DONE (PO "proceed further", 2026-12-30). Stage 2 DONE (PO "proceed", 2026-12-30). Stage 3 BUILT + TESTED, waiting for PO approval; then tick 11.4 in the roadmap.** Three stages, PO approval after each; ask before each migration.
 - **Why:** compares the ALLOWED amount per service line with the contracted rate. Saved remits have no service lines, so the check runs during upload.
 - **Stage 1 — Contract Rates page** (Claims & denials): client, payer, plan (optional), service code, modifier, rate type (per visit / per unit / per day /
   percent of billed), amount, start + end date, "lower of billed or contract". By hand or Excel through Smart Import (template). A new rate ends the
@@ -55,6 +55,10 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
   details in what would be saved; the PDF EOB of the same payment has the same amounts. Found: AMT*AU at claim level can be the billed amount, so the claim's allowed amount must come
   from the lines (AMT*B6) first. The PDFs look like they are printed from the 835 by the clearinghouse: ask the PO whether PDF reading is still needed.
 - **Stage 3 — results:** dollars short by payer / client / code, Excel, lines that couldn't be checked, dollars recovered.
+- **Stage 3 as built (2026-12-30), no database change:** Reports → 📉 Underpayments (`UnderpaymentResults.jsx`, `loadUnderpayments` in `era.js`, `underpaymentResults` in
+  `underpaymentCore.js`): short $ by payer / client / service, what was not checked and why, won back $, Excel with totals only. Won back = appeals whose only code is UNDERPAID; a claim
+  that was also denied is left out and counted in the note. Also fixed: the Appeal Tracker now accepts the code UNDERPAID; a claim's allowed amount comes from its lines first.
+  Test in Test Co (made-up): figures by hand, appeals 13 (won) and 14 (sent) left there, Excel read without downloading, phone width. Lint 51 (as before), build OK, tests 62/62.
 - **Not covered:** Medicare home health episodes (PDGM) and percent-of-Medicare contracts.
 - 3Gen has 0 active clients and 0 remits (2026-12-30): real use needs clients + rates + signed Supabase BAA. Build / test with made-up data in Test Co.
 

@@ -140,7 +140,7 @@ export default function UnderpaymentResults({ ctx, user }) {
               </ListCard>
             )}
           </div>
-          <p className="text-sm text-muted">Contract $ and Allowed $ are for the short lines only. Won back $ comes from the Appeal Tracker: appeals with the code UNDERPAID, which “Track appeal” in the Smart Worklist fills in.{r?.mixed > 0 && ` ${r.mixed} appeal${r.mixed === 1 ? ' is' : 's are'} for a claim that was also denied and ${r.mixed === 1 ? 'is' : 'are'} left out here; see Appeal results.`}</p>
+          <p className="text-sm text-muted">Contract $ and Allowed $ are for the short lines only. Won back $ comes from the Appeal Tracker: appeals with the code UNDERPAID, which is filled in when an appeal is started from the Smart Worklist.{r?.mixed > 0 && ` ${r.mixed} appeal${r.mixed === 1 ? ' is' : 's are'} for a claim that was also denied and ${r.mixed === 1 ? 'is' : 'are'} left out here; see Appeal results.`}</p>
         </>
       )}
     </div>
