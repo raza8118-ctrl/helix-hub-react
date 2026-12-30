@@ -23,7 +23,7 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 
 ## ▶ Current step
 
-**11.4 Underpayment Finder (PO "Go" 2026-12-30) — Stage 1 DONE (PO "proceed further", 2026-12-30). Stage 2 BUILT + TESTED, waiting for PO approval. Stage 3 not started.** Three stages, PO approval after each; ask before each migration.
+**11.4 Underpayment Finder (PO "Go" 2026-12-30) — Stage 1 DONE (PO "proceed further", 2026-12-30). Stage 2 DONE (PO "proceed", 2026-12-30). Stage 3 IN PROGRESS.** Three stages, PO approval after each; ask before each migration.
 - **Why:** compares the ALLOWED amount per service line with the contracted rate. Saved remits have no service lines, so the check runs during upload.
 - **Stage 1 — Contract Rates page** (Claims & denials): client, payer, plan (optional), service code, modifier, rate type (per visit / per unit / per day /
   percent of billed), amount, start + end date, "lower of billed or contract". By hand or Excel through Smart Import (template). A new rate ends the
@@ -51,6 +51,9 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 - **Migration 65 `20270102_era_rate_checks.sql` RUN 2026-12-30 (PO "Yes, run it").** Same rules as era_claims, no identifiers. Results are only saved for clients with rates.
 - **Test in Test Co (made-up remit "UPTEST", sample rate sheet = 64 rates for client 31 "SAMPLE Independent HH", 7 sample payers; all left there):** preview, other payer / no payer /
   other client, option off, save + worklist, stored rows, activity log all as calculated by hand. Lint 51 (as before), build OK, tests 59/59. NOT tested: a real 835, a real contract.
+- **First real 835 read (2026-12-30, on the PO's PC only, nothing uploaded or kept in the repo):** a commercial Aetna remit through Waystar. Balanced, lines add up, no personal
+  details in what would be saved; the PDF EOB of the same payment has the same amounts. Found: AMT*AU at claim level can be the billed amount, so the claim's allowed amount must come
+  from the lines (AMT*B6) first. The PDFs look like they are printed from the 835 by the clearinghouse: ask the PO whether PDF reading is still needed.
 - **Stage 3 — results:** dollars short by payer / client / code, Excel, lines that couldn't be checked, dollars recovered.
 - **Not covered:** Medicare home health episodes (PDGM) and percent-of-Medicare contracts.
 - 3Gen has 0 active clients and 0 remits (2026-12-30): real use needs clients + rates + signed Supabase BAA. Build / test with made-up data in Test Co.
