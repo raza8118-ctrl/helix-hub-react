@@ -176,8 +176,10 @@ export default function AuthResults({ ctx, user }) {
             </tbody>
           </Table>
           {listed.length > TOP && <Button size="sm" onClick={() => setAllMissed(x => !x)}>{allMissed ? 'Show the last 10' : `Show all ${listed.length}`}</Button>}
-          {listed.length < t.missed && <p className="text-sm text-muted">Only your team’s are listed. The totals count everyone’s.</p>}
         </Card>
+      )}
+      {d && listed.length < t.missed && (
+        <p className="text-sm text-muted">{t.missed - listed.length} of the {t.missed} that ended without a renewal {t.missed - listed.length === 1 ? 'belongs' : 'belong'} to people whose authorizations you can’t open, so {t.missed - listed.length === 1 ? 'it isn’t' : 'they aren’t'} listed. The totals count everyone’s.</p>
       )}
       {d && (any || d.noDate > 0) && (
         <p className="text-sm text-muted">
