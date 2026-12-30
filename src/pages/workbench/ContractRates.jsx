@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { loadStepContext } from '../../lib/denialSteps';
 import { canManageRates, loadRates, loadPlans, setRateActive } from '../../lib/payerRates';
-import { RATE_STATES, rateState, rateText, codeLabel } from '../../lib/payerRatesCore';
+import { RATE_STATES, rateState, rateText, codeLabel, endedBy } from '../../lib/payerRatesCore';
 import { today } from '../../lib/helpers';
 import SmartImport from '../../components/shared/SmartImport';
 import { confirmDialog, alertDialog } from '../../components/shared/Dialog';
@@ -57,9 +57,10 @@ export default function ContractRates({ user }) {
 
   async function toggle(r) {
     const active = r.active === false;
+    const older = active ? null : endedBy(rates, r);
     if (!active && !await confirmDialog({
       title: 'Turn this rate off?', tone: 'warning', confirmText: 'Turn off',
-      message: `${codeLabel(r.code)}, ${rateText(r)}, from ${day(r.starts_on)}. Use this only for a rate entered by mistake: it won’t be used for any claim. If the contract ended, edit the rate and set its end date instead.`,
+      message: `${codeLabel(r.code)}, ${rateText(r)}, from ${day(r.starts_on)}. Use this only for a rate entered by mistake: it won’t be used for any claim. If the contract ended, edit the rate and set its end date instead.${older ? ` The rate before it (${rateText(older)}) ends on ${day(older.ends_on)}, and turning this one off doesn’t change that: if it should keep running, edit it and clear its end date.` : ''}`,
     })) return;
     const res = await setRateActive(r, active, user);
     if (res.error) await alertDialog({ title: 'Not changed', tone: 'warning', message: res.error });

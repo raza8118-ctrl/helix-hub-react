@@ -91,6 +91,9 @@ export function editProblem(rates, v, id) {
   return hit ? `This would overlap the rate from ${us(hit.starts_on)}${hit.ends_on ? ` to ${us(hit.ends_on)}` : ''} (${rateText(hit)}). Change the dates.` : '';
 }
 
+/** The rate that was ended the day before r started, or null: it stays ended when r is turned off. */
+export const endedBy = (rates, r) => rates.find(x => x.active !== false && x.id !== r.id && rateKey(x) === rateKey(r) && x.ends_on === plusDays(r.starts_on, -1)) ?? null;
+
 const SAVED = ['rate_type', 'amount', 'lesser_of', 'ends_on', 'notes'];
 const text = v => (v == null ? '' : typeof v === 'number' || (/^\d+(\.\d+)?$/.test(v) && !/^0\d/.test(v)) ? String(Number(v)) : String(v));
 

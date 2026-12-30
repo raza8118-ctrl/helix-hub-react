@@ -23,12 +23,19 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 
 ## ▶ Current step
 
-**11.4 Underpayment Finder (PO "Go" 2026-12-30) — Stage 1 CODE BUILT on wip (migration 64 `20270101_payer_rates.sql` NOT run yet).** Three stages, PO approval after each; ask before each migration.
+**11.4 Underpayment Finder (PO "Go" 2026-12-30) — Stage 1 BUILT + TESTED, waiting for PO approval. Stages 2 and 3 not started.** Three stages, PO approval after each; ask before each migration.
 - **Why:** compares the ALLOWED amount per service line with the contracted rate. Saved remits have no service lines, so the check runs during upload.
 - **Stage 1 — Contract Rates page** (Claims & denials): client, payer, plan (optional), service code, modifier, rate type (per visit / per unit / per day /
   percent of billed), amount, start + end date, "lower of billed or contract". By hand or Excel through Smart Import (template). A new rate ends the
   old one (history kept). Edit = admins, managers, or a grant, enforced in the database. A leaving client's rates go into the Client Handover file.
   Migration 64: one table payer_rates (no patient data). Reading stays company-wide like most tables (PO told; stricter only if asked).
+- **Stage 1 as built (2026-12-30):** page `ContractRates.jsx` + `RateEditor.jsx`, `lib/payerRates.js`, rules `lib/payerRatesCore.js` (tests `scripts/payerRates.test.mjs`),
+  Smart Import type `payer_rates`, "Contract rates" sheet in the handover file, permission `rates_manage` (admin + manager by default, page and editing).
+  Small addition: code ALL = "All other services", only with % of billed. Wrong rates are turned off, never deleted (the rate it ended stays ended; the page says so).
+- **Migration 64 `20270101_payer_rates.sql` RUN 2026-12-30 (PO "Yes, run it").** Role test in Test Co (made-up users, all undone): admin, manager and a team member WITH
+  the grant can add / change; supervisor and team member read only; signed out = nothing; other company refused; twin start date, bad type, bad dates refused.
+- **Page test in Test Co (made-up rates ids 26–30, left there):** add, new rate ends old, same date + overlap refused, edit, 0.8% refused, turn off / on, Excel import
+  (new, overwrite, errors, zero of 0421), handover rows, activity log, phone width. Lint 51 (as before), build OK, tests 47/47. NOT tested: a real manager sign-in, a real fee schedule.
 - **Stage 2 — check at upload:** Short / Matches / Paid more / Can't check + why. Skips denied lines, secondary payments, reversals; ignores < $1.00.
   Short claims → Smart Worklist with claim number + service dates under the same 90-day wipe (PO told). Migration 65: results without identifiers.
 - **Stage 3 — results:** dollars short by payer / client / code, Excel, lines that couldn't be checked, dollars recovered.
@@ -2903,6 +2910,7 @@ in the Owner Console. New migrations go at the end of this list, marked “not r
 52. `supabase/migrations/20261117_copy_to_master.sql` (owner-only Copy to Master: preview + copy of payer / code / SOP from the home
     company) — run 2026-11-10 by Claude (_lib_copy re-run the same day with the alias fix). Last-resort unlock if an owner loses phone + codes and there is no
     second owner: delete that owner's rows in `helix_owner_2fa` / `helix_owner_recovery` / `helix_owner_attempts` in the SQL Editor.
+53. `supabase/migrations/20270101_payer_rates.sql` (Contract Rates 11.4: payer_rates per company, rates_manage rule) — migration 64, RUN 2026-12-30
 
 The app hides/disables a feature until its migration has been run, so code can deploy first.
 

@@ -1,7 +1,7 @@
 // Contract rate rules (roadmap 11.4) — run with `npm test`. Every rate is made up.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanRate, cleanCode, cleanModifier, toAmount, rateProblem, planRate, editProblem, planImport, rateState, rateText, realDate } from '../src/lib/payerRatesCore.js';
+import { cleanRate, cleanCode, cleanModifier, toAmount, rateProblem, planRate, editProblem, planImport, rateState, rateText, realDate, endedBy } from '../src/lib/payerRatesCore.js';
 import { handoverSheets } from '../src/lib/clientHandoverCore.js';
 
 const base = { client_id: 1, payer_id: 2, plan_id: null, code: 'G0299', modifier: '', rate_type: 'visit', amount: 100, lesser_of: false, starts_on: '2026-01-01', ends_on: null, notes: null };
@@ -42,6 +42,13 @@ test('a rate before a later one stops in time; clashes are refused', () => {
   assert.ok(gap.notes.some(n => /no rate/.test(n)));
   assert.match(editProblem([r(1, { ends_on: '2026-12-31' }), later], r(1), 1), /overlap/);
   assert.equal(editProblem([r(1), later], r(1, { ends_on: '2026-12-31' }), 1), '');
+});
+
+test('turning a rate off: the one it ended is found', () => {
+  const old = r(1, { ends_on: '2026-06-30' }), cur = r(2, { starts_on: '2026-07-01' });
+  assert.equal(endedBy([old, cur], cur)?.id, 1);
+  assert.equal(endedBy([r(1, { ends_on: '2026-05-31' }), cur], cur), null);
+  assert.equal(endedBy([r(1, { ends_on: '2026-06-30', code: 'G0300' }), cur], cur), null);
 });
 
 test('import: order in the file doesn’t matter, nothing overlaps', () => {
