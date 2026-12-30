@@ -157,7 +157,7 @@ export default function AuthChecklist({ knowledge, user, lookupLabels, onOpenSou
             <span className="row" style={{ gap: 6, marginLeft: 'auto', flexWrap: 'wrap' }}>
               <CopyButton value={checklistText(c, result.req)} label="📋 Copy checklist" />
               {c.claim_note && <CopyButton value={c.claim_note} label="📝 Copy claim note" />}
-              <button className="btn-sm" onClick={remind} disabled={!!followup}>⏰ Add follow-up</button>
+              <button className="btn-sm" onClick={remind} disabled={!!followup || !!tracked} title={tracked ? 'Not needed: the tracked authorization shows in Follow-ups' : undefined}>⏰ Add follow-up</button>
             </span>
           </div>
           {c.claim_note && <div className="text-sm text-muted" style={{ marginTop: 6 }}>Claim note: {c.claim_note}</div>}

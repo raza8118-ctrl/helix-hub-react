@@ -46,17 +46,16 @@ export default function AuthVisits({ items, clientName, payerName, user, onClose
       <p className="text-sm" style={{ marginTop: 0 }}>Type the total used so far, not only the new visits. Rows you leave empty stay as they are.</p>
       {Object.keys(failed).length > 0 && <Notice tone="bad" icon="⚠">{saved.length} saved. {Object.keys(failed).length} not saved: {Object.entries(failed).map(([id, why]) => `${authRef(id)}: ${why}`).join(' ')}</Notice>}
       <Table dense maxHeight={420}>
-        <thead><tr><th>Authorization</th><th>Client / payer</th><th>Used now</th><th>New total</th></tr></thead>
+        <thead><tr><th>Authorization</th><th>New total</th><th>Used now</th></tr></thead>
         <tbody>
           {left.map(a => (
             <tr key={a.id}>
-              <td style={{ whiteSpace: 'nowrap' }}><b>{authRef(a.id)}</b> <CopyButton value={authRef(a.id)} />{a.auth_number && <div className="text-sm text-muted">{a.auth_number}</div>}</td>
-              <td style={{ minWidth: 140 }}>{clientName(a.client_id)}<div className="text-sm text-muted">{payerName(a)}</div></td>
-              <td style={{ whiteSpace: 'nowrap' }}>{a.visits_used} of {a.visits_approved ?? 'no limit'}{a.used_on && <div className="text-sm text-muted">as of {fmtUS(a.used_on)}</div>}</td>
+              <td><b>{authRef(a.id)}</b> <CopyButton value={authRef(a.id)} />{a.auth_number && <div className="text-sm">{a.auth_number}</div>}<div className="text-sm text-muted">{clientName(a.client_id)} · {payerName(a)}</div></td>
               <td>
                 <input type="text" inputMode="numeric" maxLength={4} aria-label={`Visits used for ${authRef(a.id)}`} value={typed[a.id] ?? ''} disabled={busy} style={{ width: 80 }}
-                  onChange={e => { const v = e.target.value.trim(); setTyped(t => ({ ...t, [a.id]: v })); }} /> {warning(a)}
+                  onChange={e => { const v = e.target.value.trim(); setTyped(t => ({ ...t, [a.id]: v })); }} /> <div>{warning(a)}</div>
               </td>
+              <td>{a.visits_used} of {a.visits_approved ?? 'no limit'}{a.used_on && <div className="text-sm text-muted">as of {fmtUS(a.used_on)}</div>}</td>
             </tr>
           ))}
         </tbody>
