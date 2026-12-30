@@ -4,20 +4,31 @@
 what still has to be done, so work can continue even if a session ends mid-step.
 Updated at the start of every step (approved plan) and at the end (result).
 
-_Last updated: 2026-11-01 — 🔐 Security stages 1–5 DONE (stage 5: private file buckets with company rules). ⚠ Anthropic account needs credit. ⚠ PO may delete the empty probe bucket zz-header-probe. Before that: stage 3 DONE. Before that: security stages 1–2 DONE. Before that: 🎨 Design system (docs/DESIGN.md, src/components/ui) + restyle of Payer Directory, Denial Navigator, Appeal Builder, File Tools (done, awaiting review). Before that: 🙈 Unfinished pages hidden in 3Gen + Test Co (done). ⚠ Work Allocation stores patient data in rcm_store – must be secured before go-live. Before that: 📑 PDF → Excel proper-format rebuild in progress (plan approved). Before that: 👑 Owner Console 2.0 built and pushed; migrations 1–34 all run + synced, awaiting PO testing. Team Dashboard awaiting review._
+_Last updated: 2026-12-30. Roadmap done except 9.4 (needs BAAs + compliance) and 10.4 (later). Migrations 1–66 run (6 skipped, replaced by 42). See "What is still open" below._
 
 ---
 
 ## ⏯ How to resume (product owner)
 
 1. Open the project folder `helix-hub` and start Claude Code there.
-2. Paste: **“Read .claude/CLAUDE.md and docs/PROGRESS.md, then continue.”** (Latest: 📈 Team Dashboard — built and
-   pushed, waiting for review; 👑 Owner Console 2.0 — pushed, PO to run migration 34 then test.)
-3. Claude reads this file, fetches the latest code from GitHub, and picks up from “Current step” (fixes from your testing,
-   then 10.4 Chrome extension or 9.4 only when you decide). Migrations 1–34 are all run (2026-10-29).
+2. Paste: **“Read .claude/CLAUDE.md and docs/PROGRESS.md, then continue.”**
+3. Claude reads this file, fetches the latest code from GitHub and picks up from “What is still open” and “Current step”.
 
-Supabase: the product owner ran **all 33 migrations** one by one on 2026-10-29 (list under “Supabase migrations”),
-then **↻ Sync structure**. Any new migration from now on is run when its step is done.
+---
+
+## 📋 What is still open (checked 2026-12-30)
+
+**Proposed, waiting for PO "Go":** nightly 90-day wipe for every module. Today only the Smart Worklist is wiped by a nightly job (migration 35; 60 clean nights).
+Client Queries, Escalations, Handover, Medicare, QA, Follow-ups, Appeals and Authorizations are wiped only when someone opens the page, and Follow-ups only for the person who opens it.
+Plan: migration 67 `20270104_nightly_wipe.sql` = one function with the same rules as the pages, for every company, run nightly; one Audit Log line per company with counts; nothing deleted. No app change.
+
+**Needs the PO:** Supabase BAA before real claims, remits or authorizations · in 3Gen: clients (0 active), auth rules (0), contract rates (0) · one real 835 with "Save only" · owner 2-step on ·
+revoke the old Anthropic key · check the four corrected-claim limits · Work Allocation / Ask Helix on or off in 3Gen · a manager and a supervisor sign-in (Test Co has neither).
+
+**Known, not planned:** row rules keep companies apart, but inside a company "own only" (Authorizations, Appeals) is enforced by the app, not the database · `xlsx` package has a high-severity warning (crafted Excel files), no fix on npm ·
+Giphy key in the code · supervisors' permissions all start switched on · bucket `zz-header-probe` holds only an empty test file (0 bytes), can go.
+
+**Checked and fine:** row security on every table; no CSV was ever imported, so the day-early date bug fixed in 11.6 harmed nothing; no overdue details in 3Gen; real employee session in Test Co (own authorizations only, no import, Reports blocked, "Track this authorization" inside Ask Helix; made AU-0015).
 
 ---
 
@@ -35,7 +46,7 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
   - Auth checklist: `TrackAuth.jsx`; "Add follow-up" is off once tracked (no double reminder).
   - Already approved when added: sent / decision dates may stay empty (Stage 3 decision time must skip these).
   - Shared Smart Import reader fixed: CSV dates typed 2026-12-01 came out a day early; long numbers (1.23E+11) are now read in full (up to 15 digits).
-  - Tested in Test Co, made-up data. Not tested: the checklist button inside Ask Helix (switched off in Test Co; tested as a component), real manager / team member sign-in. Test rows AU-0008 to AU-0011.
+  - Tested in Test Co, made-up data. The checklist button inside Ask Helix and a real employee session were tested later the same day (Ask Helix on for the test, off again). Not tested: real manager sign-in. Test rows AU-0008 to AU-0011.
 - **Stage 3 as built (2026-12-30):** Reports → 🔐 Authorization results (`AuthResults.jsx`, rules `lib/authResultsCore.js`, tests `scripts/authResults.test.mjs`, loading `loadAuthResults` in `lib/authTracker.js`).
   - Approval rate (full + partial), working days to a decision, visits approved vs asked (a denial = 0 approved), ended without a renewal, waiting now; by payer and client; Excel with totals only.
   - Authorization numbers are never loaded. Totals are company-wide for "View reports"; single authorizations are listed only for people who may see them on the Authorizations page.
@@ -2971,8 +2982,20 @@ in the Owner Console. New migrations go at the end of this list, marked “not r
 52. `supabase/migrations/20261117_copy_to_master.sql` (owner-only Copy to Master: preview + copy of payer / code / SOP from the home
     company) — run 2026-11-10 by Claude (_lib_copy re-run the same day with the alias fix). Last-resort unlock if an owner loses phone + codes and there is no
     second owner: delete that owner's rows in `helix_owner_2fa` / `helix_owner_recovery` / `helix_owner_attempts` in the SQL Editor.
-53. `supabase/migrations/20270101_payer_rates.sql` (Contract Rates 11.4: payer_rates per company, rates_manage rule) — migration 64, RUN 2026-12-30
-54. `supabase/migrations/20270102_era_rate_checks.sql` (underpayment check results 11.4 Stage 2) — migration 65, RUN 2026-12-30
+53. `supabase/migrations/20261118_smart_import.sql` (Smart Import templates and file stamps) — run 2026-11-10.
+54. `supabase/migrations/20261119_company_data.sql` (owner Save to Master from any company) — run 2026-11-11.
+55. `supabase/migrations/20261120_icd10cm.sql` (ICD-10-CM list) — run 2026-11-11.
+56. `supabase/migrations/20261121_coding_results.sql` (Coding Assistant saved lists) — run 2026-11-11.
+57. `supabase/migrations/20261122_home_table_grants.sql` (grants on home tables) — run 2026-11-11.
+58. `supabase/migrations/20261123_ai_config.sql` (AI settings and usage) — run 2026-11-12.
+59. `supabase/migrations/20261124_ai_owner_check.sql` (owner check for the `ai` function) — run 2026-11-12.
+60. `supabase/migrations/20261228_era_remits.sql` (remits, 11.1) — run 2026-12-28.
+61. `supabase/migrations/20261229_appeals.sql` (Appeal Tracker, 11.2) — run 2026-12-28.
+62. `supabase/migrations/20261230_client_handovers.sql` (Client Handover, 11.3) — run 2026-12-29.
+63. `supabase/migrations/20261231_client_handover_rules.sql` (handover rules) — run 2026-12-30.
+64. `supabase/migrations/20270101_payer_rates.sql` (Contract Rates, 11.4) — run 2026-12-30.
+65. `supabase/migrations/20270102_era_rate_checks.sql` (underpayment results, 11.4) — run 2026-12-30.
+66. `supabase/migrations/20270103_authorizations.sql` (Authorization Tracker, 11.6) — run 2026-12-30.
 
 The app hides/disables a feature until its migration has been run, so code can deploy first.
 
