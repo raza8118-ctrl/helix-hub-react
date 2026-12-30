@@ -23,7 +23,7 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 
 ## ▶ Current step
 
-**11.6 Authorization Tracker (PO "Go" 2026-12-30) — Stage 1 DONE (PO "Approved", 2026-12-30). Stage 2 DONE (PO "Approved, start Stage 3", 2026-12-30). Stage 3 IN PROGRESS (no database change).** Three stages, stop for approval after each.
+**11.6 Authorization Tracker (PO "Go" 2026-12-30) — Stage 1 DONE (PO "Approved", 2026-12-30). Stage 2 DONE (PO "Approved, start Stage 3", 2026-12-30). Stage 3 BUILT + TESTED (no database change), waiting for PO approval; then tick 11.6 in the roadmap.** Three stages, stop for approval after each.
 - **Stage 1 tracker:** page Authorizations (To send, Waiting for decision, Active, Needs action, Finished). Client, payer, service, new/renewal, visits asked/approved/used, start/end, sent how/when, decision due,
   status (to send, sent, more info needed, approved, partly approved, denied, withdrawn, ended), owner. Decision date and usual end date from `payer_auth_rules` (editable). Renew by = end minus the payer's
   decision time and a few spare days; no rule → 14 days before the end. Needs action: decision overdue, renewal due, 80% of visits used, ended without a renewal. Renew button (linked). Client Handover sheet.
@@ -36,6 +36,11 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
   - Already approved when added: sent / decision dates may stay empty (Stage 3 decision time must skip these).
   - Shared Smart Import reader fixed: CSV dates typed 2026-12-01 came out a day early; long numbers (1.23E+11) are now read in full (up to 15 digits).
   - Tested in Test Co, made-up data. Not tested: the checklist button inside Ask Helix (switched off in Test Co; tested as a component), real manager / team member sign-in. Test rows AU-0008 to AU-0011.
+- **Stage 3 as built (2026-12-30):** Reports → 🔐 Authorization results (`AuthResults.jsx`, rules `lib/authResultsCore.js`, tests `scripts/authResults.test.mjs`, loading `loadAuthResults` in `lib/authTracker.js`).
+  - Approval rate (full + partial), working days to a decision, visits approved vs asked (a denial = 0 approved), ended without a renewal, waiting now; by payer and client; Excel with totals only.
+  - Authorization numbers are never loaded. Totals are company-wide for "View reports"; single authorizations are listed only for people who may see them on the Authorizations page.
+  - Approved ones without a decision date are not counted (the page says how many). Missed renewals count by end date, or by the day finished once the dates are wiped.
+  - Tests 91/91, build OK, lint 51 (as before). Test Co: numbers checked by hand, filters, custom dates, Excel, link, phone width, audit; supervisor / employee views with made-up users only. Test rows AU-0012 to AU-0014.
 - **PHI:** no name, DOB, member ID, chart number or notes. Auth / payer reference number + start/end dates kept, wiped 90 days after finished. Real data waits for the Supabase BAA.
 - **Access:** everyone their own; supervisors their team; managers/admins all; audit log; nothing deleted. **Database:** one new table `authorizations`, migration 66 (ask before running).
 - Create `authTrackerCore.js`, `authTracker.js`, `AuthTracker.jsx`, `AuthEditor.jsx`, `authTracker.test.mjs`; change menu, page list, access list, audit labels, Client Handover, docs.
