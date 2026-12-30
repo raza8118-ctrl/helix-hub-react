@@ -87,6 +87,18 @@ export function attention(a, all, today) {
   return out;
 }
 
+/**
+ * What its owner has to follow up and when (⏰ Follow-ups): send it before care starts, the decision, the renewal, or finishing
+ * it after its end. field = the date that Snooze moves (none = it can't be snoozed). null = nothing.
+ */
+export function followupOf(a, all, today) {
+  if (a.active === false || isFinished(a)) return null;
+  if (a.status === 'to_send') return a.starts_on ? { due: a.starts_on, what: 'Auth to send, care starts' } : null;
+  if (isWaiting(a)) return a.decision_due ? { due: a.decision_due, what: a.status === 'more_info' ? 'Auth: payer needs more info' : 'Auth decision due', field: 'decision_due' } : null;
+  if (!a.no_renewal && !renewalOf(a, all)) return a.renew_by ? { due: a.renew_by, what: 'Auth renewal due', field: 'renew_by' } : a.ends_on ? { due: a.ends_on, what: 'Auth ends' } : null;
+  return a.ends_on && a.ends_on < today ? { due: a.ends_on, what: 'Auth ended, mark it finished' } : null;
+}
+
 /** The date it is waiting for. */
 export const nextDate = a => (isFinished(a) ? null : a.status === 'to_send' ? a.starts_on : isWaiting(a) ? a.decision_due : a.ends_on) ?? null;
 
@@ -130,7 +142,9 @@ export function checkAuth(a, today) {
     if (a.ends_on && !realDate(a.ends_on)) return 'Check the end date.';
     if (a.ends_on && a.ends_on < a.starts_on) return 'The end date is before the start date.';
   }
-  if (wasSent(a)) {
+  // One that was already approved when it was added may have no sent details; everything else must
+  const traced = !!a.sent_on || ['sent', 'more_info'].includes(a.status);
+  if (traced) {
     if (!realDate(a.sent_on)) return 'Enter the date it was sent.';
     if (a.sent_on > today) return 'The sent date is in the future.';
     if (!a.sent_method) return 'Choose how it was sent.';
@@ -138,9 +152,9 @@ export function checkAuth(a, today) {
     if (a.decision_due < a.sent_on) return 'The decision can’t be expected before it was sent.';
   }
   if (wasApproved(a) || a.status === 'denied') {
-    if (!realDate(a.decided_on)) return 'Enter the decision date.';
-    if (a.decided_on > today) return 'The decision date is in the future.';
-    if (a.decided_on < a.sent_on) return 'The decision date is before the sent date.';
+    if (!a.decided_on ? traced : !realDate(a.decided_on)) return 'Enter the decision date.';
+    if (a.decided_on && a.decided_on > today) return 'The decision date is in the future.';
+    if (a.decided_on && traced && a.decided_on < a.sent_on) return 'The decision date is before the sent date.';
   }
   if (wasApproved(a)) {
     if (badCount(approved, 1)) return 'Visits approved must be a whole number from 1. Leave it empty when there is no visit limit.';
@@ -165,7 +179,7 @@ export function cleanAuth(a) {
     visits_approved: ok ? whole(a.visits_approved) : null, visits_used: ok ? whole(a.visits_used) ?? 0 : 0, used_on: ok ? a.used_on || null : null,
     starts_on: a.starts_on || null, ends_on: a.ends_on || null, renew_by: ok ? a.renew_by || null : null, no_renewal: ok && !!a.no_renewal,
     sent_on: sent ? a.sent_on || null : null, sent_method: sent ? a.sent_method || null : null, decision_due: sent ? a.decision_due || null : null,
-    decided_on: ok || a.status === 'denied' ? a.decided_on : null,
+    decided_on: ok || a.status === 'denied' ? a.decided_on || null : null,
     decision: isActive(a) || a.status === 'denied' ? a.status : a.status === 'ended' ? a.decision ?? 'approved' : null,
     end_reason: a.status === 'ended' ? a.end_reason : null, status: a.status, owner_emp_id: a.owner_emp_id,
   };
@@ -176,7 +190,7 @@ export function undoStep(a) {
   if (a.status === 'to_send') return null;
   if (a.status === 'ended') return { ...a, status: a.decision ?? 'approved', end_reason: null };
   if (a.status === 'withdrawn') return { ...a, status: a.sent_on ? 'sent' : 'to_send' };
-  if (isActive(a) || a.status === 'denied') return { ...a, status: 'sent', decision: null };
+  if (isActive(a) || a.status === 'denied') return { ...a, status: a.sent_on ? 'sent' : 'to_send', decision: null };
   if (a.status === 'more_info') return { ...a, status: 'sent' };
   return { ...a, status: 'to_send', sent_on: null, sent_method: null, decision_due: null };
 }

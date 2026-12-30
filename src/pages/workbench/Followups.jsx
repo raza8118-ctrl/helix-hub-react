@@ -8,12 +8,15 @@ import { ITEM_STATUSES } from '../../lib/worklist';
 import { startClaimNote } from '../../lib/claimNotes';
 import { fmtUS } from '../../lib/deadlines';
 import { appealRef } from '../../lib/appealTrackerCore';
+import { authRef } from '../../lib/authTrackerCore';
+import { alertDialog } from '../../components/shared/Dialog';
 import { setRecord } from '../../lib/navigate';
 import ReminderModal from './ReminderModal';
 import CopyButton from '../../components/shared/CopyButton';
 
 const openAppeal = id => { setRecord('wb_appealtrack', { id }); window.dispatchEvent(new CustomEvent('helix:open-tab', { detail: 'wb_appealtrack' })); };
-const KINDS = { worklist: ['badge-blue', '📋 Worklist'], reminder: ['badge-gray', '⏰ Reminder'], appeal: ['badge-purple', '⚖️ Appeal'] };
+const openAuth = id => { setRecord('wb_authtrack', { id }); window.dispatchEvent(new CustomEvent('helix:open-tab', { detail: 'wb_authtrack' })); };
+const KINDS = { worklist: ['badge-blue', '📋 Worklist'], reminder: ['badge-gray', '⏰ Reminder'], appeal: ['badge-purple', '⚖️ Appeal'], auth: ['badge-green', '🔐 Authorization'] };
 const cell = { padding: '4px 6px', borderBottom: '1px solid var(--border)' };
 
 /** One follow-up line: what, claim #, client, due date and the actions (done / snooze / note). */
@@ -26,6 +29,8 @@ function FollowupRow({ f, clientName, onDone, onSnooze }) {
       <span className={`badge ${KINDS[f.kind][0]}`}>{KINDS[f.kind][1]}</span>
       <span className="bold">{f.what}</span>
       {f.kind === 'appeal' && <span className="text-sm text-muted">{appealRef(f.row.id)}</span>}
+      {f.kind === 'auth' && <span>{authRef(f.row.id)} <CopyButton value={authRef(f.row.id)} /></span>}
+      {f.kind === 'auth' && f.row.auth_number && <span className="text-sm">Auth # {f.row.auth_number} <CopyButton value={f.row.auth_number} /></span>}
       {f.claim_number && <span>Claim {f.claim_number} <CopyButton value={f.claim_number} /></span>}
       {clientName && <span className="text-sm text-muted">{clientName}</span>}
       <span className="text-sm" style={{ color: bucketOf(f.due) === 'overdue' ? 'var(--danger)' : undefined }}>due {fmtUS(f.due)}</span>
@@ -37,12 +42,13 @@ function FollowupRow({ f, clientName, onDone, onSnooze }) {
         )}
         {f.kind === 'appeal'
           ? <button className="btn-sm" onClick={() => openAppeal(f.row.id)}>⚖️ Open appeal</button>
+          : f.kind === 'auth' ? <button className="btn-sm" onClick={() => openAuth(f.row.id)}>🔐 Open</button>
           : <button className="btn-sm" onClick={() => onDone(f, doneAs)}>✓ Done</button>}
-        <select value={snoozeTo} onChange={e => { const v = e.target.value; setSnoozeTo(''); if (v) onSnooze(f, v); }} title={f.kind === 'appeal' ? 'Moves the expected decision date' : 'Snooze'} style={{ maxWidth: 130 }}>
+        {(f.kind !== 'auth' || f.field) && <select value={snoozeTo} onChange={e => { const v = e.target.value; setSnoozeTo(''); if (v) onSnooze(f, v); }} title={f.kind === 'appeal' || f.field === 'decision_due' ? 'Moves the expected decision date' : f.field ? 'Moves the renewal date' : 'Snooze'} style={{ maxWidth: 130 }}>
           <option value="">💤 Snooze…</option>
           {options.map(o => <option key={o.label} value={o.date}>{o.label}</option>)}
-        </select>
-        <input type="date" title="Snooze to a date" onChange={e => e.target.value && onSnooze(f, e.target.value)} style={{ maxWidth: 140 }} />
+        </select>}
+        {(f.kind !== 'auth' || f.field) && <input type="date" title="Snooze to a date" onChange={e => e.target.value && onSnooze(f, e.target.value)} style={{ maxWidth: 140 }} />}
         <button className="btn-sm" onClick={() => startClaimNote({ client_id: f.client_id, payer_id: f.payer_id })}>📝 Note</button>
       </span>
     </div>
@@ -50,7 +56,7 @@ function FollowupRow({ f, clientName, onDone, onSnooze }) {
 }
 
 /**
- * ⏰ Follow-ups (roadmap 6.5): my worklist follow-up dates + personal reminders + decisions due on my appeals (11.2), by date or grouped by payer,
+ * ⏰ Follow-ups (roadmap 6.5): my worklist follow-up dates + personal reminders + decisions due on my appeals (11.2) + my authorizations (11.6), by date or grouped by payer,
  * with done / snooze / write note; team overview for people who manage worklists. No free text, no patient details.
  */
 export default function Followups({ user, ctx, people, canManage }) {
@@ -100,7 +106,10 @@ export default function Followups({ user, ctx, people, canManage }) {
   const counts = Object.fromEntries(BUCKETS.map(b => [b.value, (items ?? []).filter(f => bucketOf(f.due) === b.value).length]));
 
   async function done(f, as) { if (await markDone(f, user, as)) reload(); }
-  async function doSnooze(f, date) { if (await snooze(f, date, user)) reload(); }
+  async function doSnooze(f, date) {
+    if (await snooze(f, date, user)) reload();
+    else if (f.kind === 'auth') await alertDialog({ title: 'Not moved', tone: 'warning', message: f.field === 'renew_by' ? 'The renewal date can’t be after the authorization ends, or someone else changed it meanwhile.' : 'Someone else may have changed it meanwhile. Open it to check.' });
+  }
 
   async function downloadTeam() {
     const XLSX = await import('xlsx');

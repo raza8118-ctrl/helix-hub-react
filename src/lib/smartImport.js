@@ -147,7 +147,7 @@ export async function basicPreview(type, records, { overwrite = false } = {}, on
 export async function runImport(type, preview, { fileName, options = {} }, user, onProgress) {
   const stamp = { import_file: fileName, imported_at: new Date().toISOString() };
   const result = await type.save(preview, { stamp, options, user }, onProgress);
-  const details = { file: fileName, type: type.id, ...result, skipped: preview.dups.length, errors: preview.errors.length };
+  const details = { ...(type.privateFile ? {} : { file: fileName }), type: type.id, ...result, skipped: preview.dups.length, errors: preview.errors.length };
   logAudit({ actor: user, action: 'smart_import', entityType: type.entity ?? type.id, details });
   if (inMasterWorkspace() || user?.isOwner) {
     const owner = getOwnerSession();

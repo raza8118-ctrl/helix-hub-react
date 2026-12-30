@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  workdays, ruleFor, decisionDue, usualEnd, renewBy, attention, inView, viewOf, canRenew, renewalFrom, renewalOf, numberProblem, checkAuth, cleanAuth, undoStep,
+  workdays, ruleFor, decisionDue, usualEnd, renewBy, attention, inView, viewOf, canRenew, renewalFrom, renewalOf, numberProblem, checkAuth, cleanAuth, undoStep, followupOf,
 } from '../src/lib/authTrackerCore.js';
 
 const T = '2026-12-30';                                   // a Wednesday
@@ -64,6 +64,23 @@ test('checks before saving', () => {
   assert.equal(p(ok, { status: 'partial', visits_approved: 5 }), '');
   assert.equal(p(ok, { status: 'ended', decision: 'partial', visits_approved: 5, end_reason: 'renewed' }), '');
   assert.equal(p(ok, { status: 'ended', end_reason: 'renewed', cleared: true, auth_number: null, starts_on: null, ends_on: null, renew_by: null }), '');   // after the wipe
+});
+
+test('already approved when added: sent and decision dates may be unknown', () => {
+  const known = { ...ok, sent_on: '', sent_method: '', decision_due: '', decided_on: '' };
+  assert.equal(checkAuth(known, T), '');
+  assert.deepEqual([cleanAuth(known).decided_on, cleanAuth(known).sent_on, undoStep(cleanAuth(known)).status], [null, null, 'to_send']);
+  assert.match(checkAuth({ ...ok, decided_on: '' }, T), /decision date/);                              // it was sent from here, so the decision date is known
+  assert.match(checkAuth({ ...known, sent_on: '2026-12-01' }, T), /how it was sent/);
+  assert.match(checkAuth({ ...known, status: 'sent' }, T), /date it was sent/);
+});
+
+test('follow-ups', () => {
+  const f = (a, all = [a]) => { const x = followupOf(a, all, T); return x && [x.due, x.field]; };
+  assert.deepEqual([f(base), f(sent), f({ ...sent, status: 'more_info' }), f(ok), f({ ...ok, renew_by: null }), f({ ...ok, status: 'ended' }), f({ ...sent, active: false })],
+    [['2027-02-01', undefined], ['2027-01-04', 'decision_due'], ['2027-01-04', 'decision_due'], ['2027-01-19', 'renew_by'], ['2027-02-02', undefined], null, null]);
+  const child = { previous_id: 1, status: 'to_send', active: true };
+  assert.deepEqual([f(ok, [child]), f({ ...ok, no_renewal: true }), f({ ...ok, ends_on: '2026-12-29' }, [child]), f(ok, [{ ...child, status: 'denied' }])], [null, null, ['2026-12-29', undefined], ['2027-01-19', 'renew_by']]);
 });
 
 test('saving keeps only what fits the status; undo goes back one step', () => {

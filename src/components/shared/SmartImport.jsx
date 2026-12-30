@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState } from 'react';
 import Modal from './Modal';
 import {
   readWorkbook, detectHeaderRow, autoMatch, mapRows, headerSignature, downloadSample, loadTemplates, saveTemplate,
@@ -43,8 +43,8 @@ function NeedPanel({ type }) {
   );
 }
 
-export default function SmartImport({ typeId, user, onClose, onDone }) {
-  const type = useMemo(() => importType(typeId), [typeId]);
+export default function SmartImport({ typeId, context, user, onClose, onDone }) {
+  const [type] = useState(() => importType(typeId, context));
   const [step, setStep] = useState('upload');          // upload · sheet · match · preview · done
   const [file, setFile] = useState(null);
   const [sheets, setSheets] = useState([]);
@@ -64,12 +64,15 @@ export default function SmartImport({ typeId, user, onClose, onDone }) {
   const [result, setResult] = useState(null);
 
   const rows = sheets[sheetIdx]?.rows ?? [];
-  const headers = rows[headerRow] ?? [];
+  // Columns a type refuses (patient details) can't be chosen
+  const allowed = hs => (type.blocked ? hs.map(h => (type.blocked.test(h) ? '' : h)) : hs);
+  const headers = allowed(rows[headerRow] ?? []);
+  const refused = type.blocked ? (rows[headerRow] ?? []).filter(h => type.blocked.test(h)) : [];
   const sample = rows[headerRow + 1] ?? [];
   const target = companyLabel();
 
   function matchFor(rowsOfSheet, hr, tpls) {
-    const hs = rowsOfSheet[hr] ?? [];
+    const hs = allowed(rowsOfSheet[hr] ?? []);
     const tpl = (tpls ?? []).find(t => t.signature === headerSignature(hs));
     if (tpl) { setMapping(tpl.mapping ?? {}); setConstants(tpl.constants ?? {}); setUsedTemplate(tpl.name); return; }
     setMapping(autoMatch(hs, type.fields)); setConstants({}); setUsedTemplate(null);
@@ -186,6 +189,7 @@ export default function SmartImport({ typeId, user, onClose, onDone }) {
                 onChange={e => { const hr = Math.max(0, Math.min(rows.length - 1, (parseInt(e.target.value, 10) || 1) - 1)); setHeaderRow(hr); matchFor(rows, hr, templates); }} />
               <span className="text-muted">(found automatically — change it if it’s wrong)</span>
             </label>
+            {refused.length > 0 && <p className="text-sm">🔒 <strong>Patient details, never saved:</strong> {refused.join(', ')}</p>}
             <div className="table-wrap">
               <table className="si-match">
                 <thead><tr><th>We need</th><th>Your column</th><th>Example from your file</th></tr></thead>
@@ -275,8 +279,8 @@ export default function SmartImport({ typeId, user, onClose, onDone }) {
 
         {step === 'done' && result && (
           <>
-            <p style={{ marginTop: 0 }}>✓ Imported into <strong>{target}</strong>: {result.added ?? 0} new, {result.updated ?? 0} updated{result.retired ? `, ${result.retired} marked retired` : ''}.</p>
-            <p className="text-sm text-muted">Recorded in the Audit Log{target === 'the Master Library' ? ' and your owner log' : ''}, with the file name “{file?.name}”.</p>
+            <p style={{ marginTop: 0 }}>✓ Imported into <strong>{target}</strong>: {result.added ?? 0} new, {result.updated ?? 0} updated{result.retired ? `, ${result.retired} marked retired` : ''}.{result.not_updated > 0 && ` ${result.not_updated} not updated, because someone changed them meanwhile. Import the file again.`}</p>
+            <p className="text-sm text-muted">Recorded in the Audit Log{target === 'the Master Library' ? ' and your owner log' : ''}{type.privateFile ? ', without the file name.' : <>, with the file name “{file?.name}”.</>}</p>
             <div className="si-actions"><button type="button" className="btn-primary" onClick={() => { onDone?.(); onClose(); }}>Done</button></div>
           </>
         )}
