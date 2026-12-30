@@ -60,7 +60,7 @@ export async function loadHandover(client, user) {
   const mine = q => q.eq('client_id', id);
   const live = q => q.eq('client_id', id).eq('active', true);
   try {
-    const [worklists, itemsOwn, followups, queries, handoverItems, escalations, appeals, adrs, overpayments, rtps, remits, remitCodes, providers, sops, denialSteps, limits, portals, templates, formats, payers, codes, software] = await Promise.all([
+    const [worklists, itemsOwn, followups, queries, handoverItems, escalations, appeals, adrs, overpayments, rtps, remits, remitCodes, providers, sops, denialSteps, limits, portals, templates, formats, payers, codes, software, rates, plans] = await Promise.all([
       all('worklists', 'id,client_id', q => q),
       all('worklist_items', 'id,claim_number,payer_id,payer_name,dos_from,dos_to,balance,deadline,follow_up,reason,status,cleared', live),
       all('followups', 'id,payer_id,claim_number,action,due_date,status,cleared', mine),
@@ -83,6 +83,8 @@ export async function loadHandover(client, user) {
       all('payers', 'id,name', q => q),
       all('denial_codes', 'id,code', q => q),
       all('sop_software', 'id,name,portal_url', q => q),
+      all('payer_rates', 'id,payer_id,plan_id,code,modifier,rate_type,amount,lesser_of,starts_on,ends_on,notes', live),
+      all('payer_plans', 'id,plan_name', q => q),
     ]);
     // Claims saved without a client, on a worklist that belongs to this client
     const ids = list => list.map(r => r.id);
@@ -102,8 +104,8 @@ export async function loadHandover(client, user) {
     const byId = (list, value) => Object.fromEntries(list.map(r => [r.id, value(r)]));
     const sheets = handoverSheets({
       worklistItems: [...itemsOwn, ...itemsByList], followups, queries, handoverItems, escalations, appeals, adrs, overpayments, rtps, remits, remitCodes, providers, enrollments, expirables,
-      sops: sops.map(s => ({ ...s, steps: sopSteps(s).map(x => [x.text, x.tip && `Tip: ${x.tip}`].filter(Boolean).join('\n')) })), sopMedia, sopDocuments, denialSteps, limits, portals,
-    }, { payers: byId(payers, p => p.name), codes: byId(codes, c => c.code), software: byId(software, s => ({ name: s.name, url: s.portal_url })) }, LABELS);
+      sops: sops.map(s => ({ ...s, steps: sopSteps(s).map(x => [x.text, x.tip && `Tip: ${x.tip}`].filter(Boolean).join('\n')) })), sopMedia, sopDocuments, denialSteps, limits, portals, rates,
+    }, { payers: byId(payers, p => p.name), plans: byId(plans, p => p.plan_name), codes: byId(codes, c => c.code), software: byId(software, s => ({ name: s.name, url: s.portal_url })) }, LABELS);
     const looseLabels = ['Follow-ups', 'Escalations', 'Medicare ADRs', 'Medicare overpayments', 'RTP claims', 'Handover items', 'Credentialing providers'];
     logAudit({ actor: user, action: 'client_handover_view', entityType: 'client', entityId: id, details: { counts: Object.fromEntries(sheets.map(s => [s.name, s.rows.length])) } });
     return {

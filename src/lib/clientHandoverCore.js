@@ -1,6 +1,8 @@
 // Client Handover rules, roadmap 11.3. Pure (no database), so scripts/clientHandover.test.mjs can test them.
 // Turns one client's rows into the sheets of the handover file. Never included: staff names, QA scores, internal notes.
 
+import { RATE_TYPES, codeLabel } from './payerRatesCore.js';
+
 export const CLAIM_REMOVED = 'claim number removed';
 const CELL_MAX = 32000;      // Excel refuses more than 32,767 characters in one cell
 
@@ -99,12 +101,18 @@ export function handoverSheets(d, names, labels) {
   d.limits.forEach(r => text('Payer limit', payer(r), `${label(labels.limit, r.limit_type)}${r.level ? ` (level ${r.level})` : ''}`, [r.days != null && `${r.days} days`, r.measured_from && `from ${r.measured_from}`, r.notes].filter(Boolean).join(' · ')));
   d.portals.forEach(r => text('Portal link', r.label || names.software[r.software_id]?.name || payer(r) || 'Link', 'Link', [r.url || names.software[r.software_id]?.url || 'No link saved', r.access_note].filter(Boolean).join(' · ')));
 
+  const rates = [...d.rates].sort((a, b) => payer(a).localeCompare(payer(b)) || a.code.localeCompare(b.code) || a.starts_on.localeCompare(b.starts_on)).map(r => ({
+    Payer: payer(r), Plan: names.plans?.[r.plan_id] ?? '', 'Service code': codeLabel(r.code), Modifier: r.modifier ?? '', Rate: Number(r.amount), 'How it is paid': label(RATE_TYPES, r.rate_type),
+    'Billed amount if lower': r.lesser_of ? 'Yes' : 'No', 'Starts on': day(r.starts_on), 'Ends on': day(r.ends_on), Note: r.notes ?? '',
+  }));
+
   return [
     { name: 'Open work', rows: strip(openWork), open: openWork.length },
     { name: 'Finished work', rows: strip(finished), open: 0 },
     { name: 'Appeals', rows: appeals, open: d.appeals.filter(r => !appealDone(r)).length },
     { name: 'Medicare', rows: strip(med), open: med.filter(m => !m.done).length },
     { name: 'Remit totals', rows: remits, open: null },
+    { name: 'Contract rates', rows: rates, open: null },
     { name: 'Credentialing', rows: cred, open: null },
     { name: 'SOPs and rules', rows: rules, open: null },
   ];

@@ -164,6 +164,14 @@ export const WORKBENCH_MODULES = [
     ],
   },
   {
+    id: 'wb_rates', label: 'Contract Rates', icon: '📑', phase: 11,
+    purpose: 'What each client’s contract with a payer pays per service, and from when. Used to find underpayments.',
+    planned: [
+      'Rates per visit, per unit, per day or percent of billed, with start and end dates',
+      'Import a fee schedule from Excel',
+    ],
+  },
+  {
     id: 'wb_appealtrack', label: 'Appeal Tracker', icon: '⚖️', phase: 11,
     purpose: 'Every appeal from “to send” to won or lost, with its deadline. No patient details are saved.',
     planned: [

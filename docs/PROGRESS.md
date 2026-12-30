@@ -23,7 +23,7 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 
 ## ▶ Current step
 
-**11.4 Underpayment Finder (PO "Go" 2026-12-30) — Stage 1 IN PROGRESS.** Three stages, PO approval after each; ask before each migration.
+**11.4 Underpayment Finder (PO "Go" 2026-12-30) — Stage 1 CODE BUILT on wip (migration 64 `20270101_payer_rates.sql` NOT run yet).** Three stages, PO approval after each; ask before each migration.
 - **Why:** compares the ALLOWED amount per service line with the contracted rate. Saved remits have no service lines, so the check runs during upload.
 - **Stage 1 — Contract Rates page** (Claims & denials): client, payer, plan (optional), service code, modifier, rate type (per visit / per unit / per day /
   percent of billed), amount, start + end date, "lower of billed or contract". By hand or Excel through Smart Import (template). A new rate ends the

@@ -70,6 +70,8 @@ export const FEATURES = [
   { group: 'Tools', key: 'credentialing_edit', label: 'Manage credentialing', defaultRoles: MANAGERS },
   // Remits (11.1): uploading 835 files; managers, supervisors and the Billing/Posting team by default
   { group: 'Tools', key: 'era_manage', label: 'Upload remits (ERA)', defaultRoles: MONITORS, defaultTeams: ['Billing/Posting'] },
+  // Contract Rates (11.4): seeing and changing what clients' contracts pay; the database enforces the changing part too
+  { group: 'Tools', key: 'rates_manage', label: 'Contract rates (see and change)', defaultRoles: MANAGERS },
   // Appeal Tracker (11.2): everyone adds and works their own appeals; seeing and assigning others' is gated (supervisors: own team)
   { group: 'Tools', key: 'appeals_manage', label: 'Manage appeals (see and assign others’)', defaultRoles: MONITORS },
   // Client Handover (11.3): the file with everything held for a leaving client; admins only by default
@@ -93,6 +95,7 @@ export const TAB_FEATURES = {
   team: 'page_team', settings: 'page_settings', masters: 'masters_edit', auditlog: 'audit_view',
   admincentre: 'page_settings',   // Admin Centre (PO 2026-11-09): admins, or someone given Settings
   wb_era: 'era_manage',           // Remits (11.1)
+  wb_rates: 'rates_manage',       // Contract Rates (11.4)
   wb_offboard: 'client_handover', // Client Handover (11.3)
   wb_coding: 'coding_assistant',  // Coding Assistant (PO 2026-11-11)
 };

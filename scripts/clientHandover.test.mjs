@@ -12,7 +12,7 @@ const labels = {
 const names = { payers: { 2: 'Sample Plan' }, codes: { 7: 'CO-197' }, software: { 3: { name: 'Demo EMR', url: 'https://example.com' } } };
 const empty = {
   worklistItems: [], followups: [], queries: [], handoverItems: [], escalations: [], appeals: [], adrs: [], overpayments: [], rtps: [], remits: [], remitCodes: [],
-  providers: [], enrollments: [], expirables: [], sops: [], sopMedia: [], sopDocuments: [], denialSteps: [], limits: [], portals: [],
+  providers: [], enrollments: [], expirables: [], sops: [], sopMedia: [], sopDocuments: [], denialSteps: [], limits: [], portals: [], rates: [],
 };
 const sheet = (d, name) => handoverSheets({ ...empty, ...d }, names, labels).find(s => s.name === name);
 

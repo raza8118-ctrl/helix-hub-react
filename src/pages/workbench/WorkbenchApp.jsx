@@ -19,6 +19,7 @@ const Credentialing        = lazy(() => import('./Credentialing'));
 const Reports              = lazy(() => import('./Reports'));
 const NoticeBoard          = lazy(() => import('./NoticeBoard'));
 const EraRemits            = lazy(() => import('./EraRemits'));
+const ContractRates        = lazy(() => import('./ContractRates'));
 const AppealTracker        = lazy(() => import('./AppealTracker'));
 const ClientHandover       = lazy(() => import('./ClientHandover'));
 const CodingAssistant      = lazy(() => import('./CodingAssistant'));
@@ -43,6 +44,7 @@ export default function WorkbenchApp({ activeTab, user }) {
     case 'wb_coding':   return <CodingAssistant user={user} />;
     case 'wb_credentialing': return <Credentialing user={user} />;
     case 'wb_era':      return <EraRemits user={user} />;
+    case 'wb_rates':    return <ContractRates user={user} />;
     case 'wb_appealtrack': return <AppealTracker user={user} />;
     case 'wb_offboard': return <ClientHandover user={user} />;
     case 'wb_reports':  return <Reports user={user} />;

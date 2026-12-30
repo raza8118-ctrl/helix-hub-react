@@ -5,6 +5,9 @@ import { db } from './supabase';
 import { CODE_SETS, normRef, displayRef, setOf } from './refCodes';
 import { stampsReady, basicPreview } from './smartImport';
 import { CODE_TYPES, normCode, typeOf } from './denials';
+import { toDate } from './worklist';
+import { saveImport } from './payerRates';
+import { ALL_CODE, RATE_TYPES, cleanRate, planImport, rateProblem, rateText, realDate } from './payerRatesCore';
 import { DEPARTMENTS, LIMIT_TYPES, labelOf } from './payerOptions';
 
 export const COMMON_TIPS = [
@@ -853,6 +856,74 @@ function clientsType() {
   };
 }
 
+function payerRatesType() {
+  let rates = [], look = null;
+  const TYPE_WORDS = {
+    visit: ['visit', 'per visit', 'visits', 'per visit rate'], unit: ['unit', 'per unit', 'units', '15 min', 'per 15 min', '15 minutes', 'per 15 minutes'],
+    day: ['day', 'per day', 'per diem', 'diem', 'daily'], percent: ['percent', 'percentage', '%', '% of billed', 'percent of billed', '% of charges', 'percent of charges', 'poc'],
+  };
+  const typeFrom = v => Object.entries(TYPE_WORDS).find(([k, words]) => k === v || words.includes(nn(v)))?.[0] ?? '';
+  const dateFrom = (v, name) => { const s = t(v); if (!s) return { date: null }; const d = toDate(s); return realDate(d) ? { date: d } : { why: `${name} “${s}” isn’t a date (use MM/DD/YYYY)` }; };
+  const isAll = v => ['all', 'all other', 'all other services', 'all services', 'all codes', 'default'].includes(nn(v));
+  const label = (v, r) => `${v.client || 'No client'} · ${v.payer || 'No payer'} · ${v.code || 'No code'}${v.modifier ? ` ${v.modifier}` : ''}${r ? ` · ${rateText(r)} from ${r.starts_on}` : ''}`;
+  const type = {
+    id: 'payer_rates', title: 'Contract rates', entity: 'payer_rate', sheetName: 'Rates',
+    intro: 'What your clients’ contracts pay per service (fee schedules).',
+    fields: [
+      { key: 'client', label: 'Client', required: true, example: 'Sunrise Home Health', synonyms: ['client', 'client name', 'agency', 'agency name', 'facility'] },
+      { key: 'payer', label: 'Payer', required: true, example: 'Humana', synonyms: ['payer', 'payer name', 'payor', 'insurance'] },
+      { key: 'plan', label: 'Plan', example: '', synonyms: ['plan', 'plan name', 'line of business', 'lob'] },
+      { key: 'code', label: 'Service code', required: true, example: 'G0299', synonyms: ['service code', 'code', 'procedure code', 'cpt', 'hcpcs', 'cpt hcpcs', 'revenue code', 'rev code'] },
+      { key: 'modifier', label: 'Modifier', example: '', synonyms: ['modifier', 'mod', 'modifiers'] },
+      { key: 'rate_type', label: 'How it is paid', required: true, example: 'Per visit', options: RATE_TYPES.map(x => ({ value: x.value, label: x.label })), synonyms: ['how it is paid', 'rate type', 'unit type', 'basis', 'paid per', 'rate basis'] },
+      { key: 'amount', label: 'Rate', required: true, example: '125.00', synonyms: ['rate', 'amount', 'contract rate', 'contracted rate', 'allowed', 'allowed amount', 'fee', 'price'] },
+      { key: 'lesser_of', label: 'Billed amount if lower', example: 'No', synonyms: ['billed amount if lower', 'lesser of', 'lower of', 'lesser of billed'] },
+      { key: 'starts_on', label: 'Starts on', required: true, example: '01/01/2027', synonyms: ['starts on', 'start', 'start date', 'effective', 'effective date', 'from'] },
+      { key: 'ends_on', label: 'Ends on', example: '', synonyms: ['ends on', 'end', 'end date', 'term date', 'termination date', 'to', 'through'] },
+      { key: 'notes', label: 'Notes', example: '', synonyms: ['notes', 'note', 'comments', 'remarks'] },
+    ],
+    tips: ['Client, payer and plan names must match the lists in Helix Hub.', 'A new rate ends the earlier one for the same service the day before it starts.',
+      'Type ALL as the service code, paid as “% of billed”, for contracts that pay a percent of everything.'],
+    labelOf: v => label(v),
+    preview: async (input, { overwrite = false } = {}) => {
+      const [existing, clients, payers, plans] = await Promise.all(['payer_rates', 'clients', 'payers', 'payer_plans'].map(allRows));
+      if (!existing || !clients || !payers || !plans) throw new Error('Contract rates aren’t set up in this workspace yet, or could not be read.');
+      rates = existing; look = { clients, payers, plans };
+      const errors = [], rows = [];
+      const only = (list, what, name) => (list.length === 1 ? { id: list[0].id } : { why: list.length ? `More than one ${what} is called “${name}”` : `${what[0].toUpperCase()}${what.slice(1)} “${name}” isn’t in Helix Hub` });
+      for (const r of input.records ?? []) {
+        const v = Object.fromEntries(Object.entries(r.values).map(([k, x]) => [k, t(x)]));
+        const bad = why => errors.push({ rowNum: r.rowNum, label: label(v), why });
+        if (!v.client || !v.payer) { bad(v.client ? 'Missing payer' : 'Missing client'); continue; }
+        const client = only(look.clients.filter(c => c.active !== false && (nn(c.name) === nn(v.client) || (c.code && nn(c.code) === nn(v.client)))), 'client', v.client);
+        if (client.why) { bad(client.why); continue; }
+        const isPayer = p => nn(p.name) === nn(v.payer) || (Array.isArray(p.aliases) ? p.aliases : String(p.aliases ?? '').split(',')).some(a => a && nn(a) === nn(v.payer));
+        const payer = only(look.payers.filter(p => p.active !== false && isPayer(p)), 'payer', v.payer);
+        if (payer.why) { bad(payer.why); continue; }
+        const plan = v.plan ? only(look.plans.filter(p => p.active !== false && p.payer_id === payer.id && nn(p.plan_name) === nn(v.plan)), 'plan', v.plan) : { id: null };
+        if (plan.why) { bad(plan.why); continue; }
+        const from = dateFrom(v.starts_on, 'Start date'), to = dateFrom(v.ends_on, 'End date');
+        if (from.why || to.why) { bad(from.why ?? to.why); continue; }
+        if (v.lesser_of && !/^(y|yes|true|1|x|n|no|false|0)$/i.test(v.lesser_of)) { bad('“Billed amount if lower” must be Yes or No'); continue; }
+        const values = cleanRate({ ...v, code: isAll(v.code) ? ALL_CODE : v.code, rate_type: typeFrom(v.rate_type), client_id: client.id, payer_id: payer.id, plan_id: plan.id, lesser_of: yes(v.lesser_of), starts_on: from.date, ends_on: to.date });
+        const why = rateProblem(values);
+        if (why) bad(why); else rows.push({ rowNum: r.rowNum, values, label: label(v, values) });
+      }
+      const plan = planImport(rates, rows, { overwrite });
+      return { ...plan, errors: [...errors, ...plan.errors].sort((a, b) => a.rowNum - b.rowNum),
+        note: plan.ends.length ? `${plan.ends.length} rate${plan.ends.length === 1 ? '' : 's'} already in Helix Hub will end the day before the new one starts.` : null };
+    },
+    save: async (preview, { stamp, user }, onProgress) => {
+      // Someone may have changed the rates since the preview: work it out again and stop if it is no longer the same
+      const fresh = await allRows('payer_rates');
+      const same = list => JSON.stringify(list.map(r => [r.id, r.updated_at]));
+      if (!fresh || same(fresh) !== same(rates)) throw new Error('The rates were changed since this preview. Go back and choose Preview again.');
+      return saveImport(preview, stamp, user, onProgress);
+    },
+  };
+  return type;
+}
+
 /** A fresh data type by id (each import gets its own, so nothing is shared between two open imports). */
 export function importType(id) {
   switch (id) {
@@ -862,6 +933,7 @@ export function importType(id) {
     case 'denial_steps': return denialStepsType();
     case 'sops':         return sopsType();
     case 'clients':      return clientsType();
+    case 'payer_rates':  return payerRatesType();
     default: return null;
   }
 }
