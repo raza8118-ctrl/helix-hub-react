@@ -18,7 +18,7 @@ _Last updated: 2026-12-30. Roadmap done except 9.4 (needs BAAs + compliance) and
 
 ## 📋 What is still open (checked 2026-12-30)
 
-**Proposed, waiting for PO "Go":** nightly 90-day wipe for every module. Today only the Smart Worklist is wiped by a nightly job (migration 35; 60 clean nights).
+**IN PROGRESS (PO "Go" 2026-12-30; ask again before running the migration):** nightly 90-day wipe for every module. Today only the Smart Worklist is wiped by a nightly job (migration 35; 60 clean nights).
 Client Queries, Escalations, Handover, Medicare, QA, Follow-ups, Appeals and Authorizations are wiped only when someone opens the page, and Follow-ups only for the person who opens it.
 Plan: migration 67 `20270104_nightly_wipe.sql` = one function with the same rules as the pages, for every company, run nightly; one Audit Log line per company with counts; nothing deleted. No app change.
 
