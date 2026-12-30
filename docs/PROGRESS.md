@@ -23,6 +23,18 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 
 ## ▶ Current step
 
+**11.4 Underpayment Finder (PO "Go" 2026-12-30) — Stage 1 IN PROGRESS.** Three stages, PO approval after each; ask before each migration.
+- **Why:** compares the ALLOWED amount per service line with the contracted rate. Saved remits have no service lines, so the check runs during upload.
+- **Stage 1 — Contract Rates page** (Claims & denials): client, payer, plan (optional), service code, modifier, rate type (per visit / per unit / per day /
+  percent of billed), amount, start + end date, "lower of billed or contract". By hand or Excel through Smart Import (template). A new rate ends the
+  old one (history kept). Edit = admins, managers, or a grant, enforced in the database. A leaving client's rates go into the Client Handover file.
+  Migration 64: one table payer_rates (no patient data). Reading stays company-wide like most tables (PO told; stricter only if asked).
+- **Stage 2 — check at upload:** Short / Matches / Paid more / Can't check + why. Skips denied lines, secondary payments, reversals; ignores < $1.00.
+  Short claims → Smart Worklist with claim number + service dates under the same 90-day wipe (PO told). Migration 65: results without identifiers.
+- **Stage 3 — results:** dollars short by payer / client / code, Excel, lines that couldn't be checked, dollars recovered.
+- **Not covered:** Medicare home health episodes (PDGM) and percent-of-Medicare contracts.
+- 3Gen has 0 active clients and 0 remits (2026-12-30): real use needs clients + rates + signed Supabase BAA. Build / test with made-up data in Test Co.
+
 **Client Handover permission fix (PO "Go" 2026-12-30) — APPROVED (PO "Approved", 2026-12-30), DONE. One stage, migration 63 (rules only, no data).**
 - Plan: client_handovers may only be changed by admin / owner / people granted client_handover (managers NOT by default: joins the admin-only list in
   _may); one narrow function sets only clients.active, so a grantee can close / bring back but not edit a client; clientHandover.js calls it.
