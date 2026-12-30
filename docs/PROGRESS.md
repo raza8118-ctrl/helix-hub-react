@@ -23,7 +23,7 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 
 ## ▶ Current step
 
-**Client Handover permission fix (PO "Go" 2026-12-30) — BUILT and on main, waiting for PO approval. One stage, migration 63 (rules only, no data).**
+**Client Handover permission fix (PO "Go" 2026-12-30) — APPROVED (PO "Approved", 2026-12-30), DONE. One stage, migration 63 (rules only, no data).**
 - Plan: client_handovers may only be changed by admin / owner / people granted client_handover (managers NOT by default: joins the admin-only list in
   _may); one narrow function sets only clients.active, so a grantee can close / bring back but not edit a client; clientHandover.js calls it.
 - Order: build → wip → ask PO → run 63 → test roles in Test Co (inside the database, rolled back) → main. 63 must run BEFORE the code reaches main.
