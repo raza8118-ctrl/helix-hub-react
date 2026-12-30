@@ -71,7 +71,9 @@ export default function AuthTracker({ user }) {
   const q = query.trim().toLowerCase();
   const picked = seen.filter(a => (!clientId || a.client_id === Number(clientId)) && (!owner || a.owner_emp_id === owner)
     && (!q || [authRef(a.id), a.auth_number, payerName(a), labelOf(AUTH_SERVICES, a.service)].some(x => (x ?? '').toLowerCase().includes(q))));
-  const live = picked.filter(a => a.active !== false);
+  // A closed client has nothing left to work on (the open ones are in its handover file)
+  const closed = new Set((ctx.allClients ?? []).filter(c => c.active === false).map(c => c.id));
+  const live = picked.filter(a => a.active !== false && (!closed.has(a.client_id) || isFinished(a)));
   const shown = showInactive ? picked.filter(a => a.active === false) : inView(live, all, view, day);
   const count = key => live.filter(a => attention(a, all, day).some(x => key.includes(x.key))).length;
   const owners = [...new Set(seen.map(a => a.owner_emp_id))];

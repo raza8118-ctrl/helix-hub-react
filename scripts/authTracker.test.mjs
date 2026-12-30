@@ -28,6 +28,7 @@ test('what needs action', () => {
   assert.deepEqual([keys(sent), keys({ ...sent, decision_due: T }), keys({ ...sent, decision_due: '2026-12-29' }), keys({ ...sent, status: 'more_info' })], [[], [], ['decision'], ['info']]);
   assert.deepEqual([keys(ok), keys({ ...ok, renew_by: T }), keys({ ...ok, visits_used: 7 }), keys({ ...ok, visits_used: 8 }), keys({ ...ok, visits_used: 10 }), keys({ ...ok, visits_used: 11 })], [[], ['renew'], [], ['visits'], ['used'], ['over']]);
   assert.deepEqual([keys({ ...ok, ends_on: T }), keys({ ...ok, ends_on: '2026-12-29' }), keys({ ...ok, visits_approved: null, visits_used: 50 })], [[], ['ended'], []]);
+  assert.deepEqual(keys({ ...ok, ends_on: '2026-12-29', visits_used: 11 }), ['over', 'ended']);      // visits over the limit always show
   assert.deepEqual([keys({ ...ok, active: false, ends_on: '2026-12-29' }), keys({ ...ok, status: 'ended', ends_on: '2026-12-29' })], [[], []]);
 });
 

@@ -23,7 +23,7 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 
 ## ▶ Current step
 
-**11.6 Authorization Tracker (PO "Go" 2026-12-30) — Stage 1 IN PROGRESS.** Three stages, stop for approval after each.
+**11.6 Authorization Tracker (PO "Go" 2026-12-30) — Stage 1 BUILT + TESTED, waiting for PO approval. Do not start Stage 2 before it.** Three stages, stop for approval after each.
 - **Stage 1 tracker:** page Authorizations (To send, Waiting for decision, Active, Needs action, Finished). Client, payer, service, new/renewal, visits asked/approved/used, start/end, sent how/when, decision due,
   status (to send, sent, more info needed, approved, partly approved, denied, withdrawn, ended), owner. Decision date and usual end date from `payer_auth_rules` (editable). Renew by = end minus the payer's
   decision time and a few spare days; no rule → 14 days before the end. Needs action: decision overdue, renewal due, 80% of visits used, ended without a renewal. Renew button (linked). Client Handover sheet.
@@ -31,6 +31,12 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 - **PHI:** no name, DOB, member ID, chart number or notes. Auth / payer reference number + start/end dates kept, wiped 90 days after finished. Real data waits for the Supabase BAA.
 - **Access:** everyone their own; supervisors their team; managers/admins all; audit log; nothing deleted. **Database:** one new table `authorizations`, migration 66 (ask before running).
 - Create `authTrackerCore.js`, `authTracker.js`, `AuthTracker.jsx`, `AuthEditor.jsx`, `authTracker.test.mjs`; change menu, page list, access list, audit labels, Client Handover, docs.
+- **Stage 1 as built (2026-12-30):** migration 66 `20270103_authorizations.sql` RUN 2026-12-30 (PO "Yes, run it"); same protection as `appeals`. Daily work → 🔐 Authorizations (tab wb_authtrack), feature
+  `auths_manage` (admins, managers, supervisors). Added while building: "No renewal needed" (stops reminders when care is ending), a reason when finished (renewed / care finished / missed), needs action also for
+  "more info needed", starts within 7 days but not sent, and more visits used than approved. No payer rule → decision after 3 working days. A closed client's open authorizations leave the lists.
+  Close-out also wipes authorization numbers and dates.
+- **Tests:** 79/79, build OK, lint 51 (as before). Test Co (made-up): full flow through the page, payer rule dates, refusals, double renewal, change by someone else, undo, mistake, 90-day wipe, employee sees own only,
+  handover sheet, close-out wipe, phone width, audit. Left there: AU-0001–0007 (0003 skipped), auth rule id 1 (payer 65, made up), client 32 "AUTH WIPE TEST" closed. Not tested: real manager / supervisor / employee sign-in.
 
 **11.5 PDF EOB reading (PO "Go" 2026-12-30) — DONE (PO "Approved", 2026-12-30). No next step named yet.** One stage, no database change.
 - Upload remits takes PDFs next to 835 files; read in the browser only (no AI, no outside service), then the same steps as an 835 (denials, underpayments, worklist, reports).

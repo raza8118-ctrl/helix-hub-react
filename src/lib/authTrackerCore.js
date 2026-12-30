@@ -81,7 +81,7 @@ export function attention(a, all, today) {
   if (ended) out.push({ key: 'ended', text: settled ? 'Ended, mark it finished' : 'Ended without a renewal', tone: settled ? 'warn' : 'bad' });
   else if (!settled && a.renew_by && a.renew_by <= today) out.push({ key: 'renew', text: 'Renewal due', tone: 'warn' });
   const share = a.visits_approved ? a.visits_used / a.visits_approved : 0;
-  if (!ended && share > 1) out.unshift({ key: 'over', text: 'More visits used than approved', tone: 'bad' });
+  if (share > 1) out.unshift({ key: 'over', text: 'More visits used than approved', tone: 'bad' });
   else if (!ended && !settled && share === 1) out.unshift({ key: 'used', text: 'All visits used', tone: 'bad' });
   else if (!ended && !settled && share >= VISITS_WARN) out.push({ key: 'visits', text: `${Math.floor(share * 100)}% of visits used`, tone: 'warn' });
   return out;
