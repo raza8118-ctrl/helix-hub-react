@@ -89,7 +89,7 @@ How we build: one step at a time → test → git commit → next step. Tick `[x
 - [x] 11.1 ERA (835) reader and Denial Dashboard: read remits in the browser, no patient details saved → dashboard → send denials to the Smart Worklist.
 - [x] 11.2 Appeal Tracker: every appeal from "to send" to won or lost, with deadlines → linked to the worklist and Appeal Builder → win rate and dollars recovered.
 - [x] 11.3 Client Handover: one Excel file with everything held for a client who leaves → close-out, claim details wiped, proof PDF.
-- [ ] 11.4 Underpayment Finder: contract rates per client and payer → every remit line checked at upload → short claims to the worklist → dollars short and recovered.
+- [x] 11.4 Underpayment Finder: contract rates per client and payer → every remit line checked at upload → short claims to the worklist → dollars short and recovered.
 
 ---
 
