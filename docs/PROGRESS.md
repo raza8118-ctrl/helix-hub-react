@@ -23,7 +23,7 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 
 ## ▶ Current step
 
-**11.5 PDF EOB reading (PO "Go" 2026-12-30) — BUILT + TESTED, waiting for PO approval; then tick 11.5 in the roadmap.** One stage, no database change.
+**11.5 PDF EOB reading (PO "Go" 2026-12-30) — DONE (PO "Approved", 2026-12-30). No next step named yet.** One stage, no database change.
 - Upload remits takes PDFs next to 835 files; read in the browser only (no AI, no outside service), then the same steps as an 835 (denials, underpayments, worklist, reports).
 - Names and member IDs are dropped; claim numbers + service dates only go to the worklist (90-day wipe). Every line, claim and the check total must match the PDF's own totals,
   otherwise it is refused with the reason. Same client + date + amount already saved → must be confirmed as a different payment. The page says to prefer the 835.
