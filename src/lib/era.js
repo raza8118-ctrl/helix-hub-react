@@ -8,6 +8,7 @@ import { hasAccess } from './access';
 import { findCode } from './denials';
 import { matchPayerName, addDeadlines, saveWorklist } from './worklist';
 import { parse835, totalsByCode } from './era835';
+import { loadAppealResults } from './appealTracker';
 
 export const canManageEra = user => hasAccess(user, 'era_manage');
 const MAX_MB = 50;
@@ -188,5 +189,24 @@ export async function loadEraDashboard({ from, to }, user) {
     return { files, adjustments, notCounted };
   } catch {
     return { error: 'The remits could not be loaded. Please try again.' };
+  }
+}
+
+// ── Underpayment results (roadmap 11.4 Stage 3) ─────────────────────────────
+
+/** Rows for underpaymentResults() between two payment dates. null = migration 65 hasn't been run; { error } = could not load. */
+export async function loadUnderpayments({ from, to }, user) {
+  const probe = await db('era_rate_checks').select('id').limit(1);
+  if (probe.error) return ['42P01', 'PGRST205'].includes(probe.error.code) ? null : { error: 'The results could not be loaded. Please try again.' };
+  try {
+    const [files, checks, appeals] = await Promise.all([
+      readAll(opts => db('era_files').select('id,client_id,payer_id,payer_name,paid_on,status,active', opts).gte('paid_on', from).lte('paid_on', to).order('id')),
+      readAll(opts => db('era_rate_checks').select('file_id,claim_no,proc_code,rev_code,modifier,result,why,lines,billed,allowed,expected,short', opts)
+        .gte('paid_on', from).lte('paid_on', to).order('id')),
+      loadAppealResults({ from, to }, user, 'underpayments'),            // also writes the audit entry
+    ]);
+    return { files, checks, appeals: Array.isArray(appeals) ? appeals : null };
+  } catch {
+    return { error: 'The results could not be loaded. Please try again.' };
   }
 }

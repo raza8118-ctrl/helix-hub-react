@@ -98,7 +98,7 @@ export function readCodes(v) {
   for (const t of String(v ?? '').toUpperCase().split(/[\s,;]+/).filter(Boolean)) {
     const m = t.match(/^(CO|PR|OA|PI|CR)-?([A-Z]?\d{1,3})$/);
     if (m) out.push(`${m[1]}-${m[2]}`);
-    else if (/^[A-Z]{0,2}\d{1,4}$/.test(t)) out.push(t);
+    else if (/^[A-Z]{0,2}\d{1,4}$/.test(t) || t === 'UNDERPAID') out.push(t);      // UNDERPAID: paid less than the contract (11.4)
     else return { problem: `“${t}” is not a denial code. Example: CO-197 N290` };
   }
   const text = [...new Set(out)].join(' ');

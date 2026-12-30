@@ -157,3 +157,54 @@ export function workItems(payments, checks, clientId, withShort) {
   }));
   return items;
 }
+
+// ── Results (Stage 3) ───────────────────────────────────────────────────────
+
+/**
+ * Saved results → { total, byPayer, byClient, byCode, unknown, recovery }. Only saved, active remits count.
+ * total / groups: claims = with something compared, short_claims, expected and allowed of the SHORT lines, short.
+ * recovery = appeals whose only code is UNDERPAID (null = the appeals could not be read); mixed = denied and underpaid
+ * together, left out because their dollars can't be told apart.
+ */
+export function underpaymentResults({ files, checks, appeals }, { from, to, clientId = null, payerId = null, payers = [], clients = [] }) {
+  const mine = x => (!clientId || x.client_id === clientId) && (!payerId || x.payer_id === payerId);
+  const byId = new Map(files.filter(f => f.active && f.status === 'saved' && f.paid_on >= from && f.paid_on <= to && mine(f)).map(f => [f.id, f]));
+  const rows = checks.filter(r => byId.has(r.file_id)).map(r => ({ ...r, file: byId.get(r.file_id), claim: `${r.file_id}:${r.claim_no}` }));
+  const compared = rows.filter(r => r.result !== 'unknown');
+  const claimsOf = list => new Set(list.map(r => r.claim)).size;
+  const add = (list, k) => list.reduce((s, r) => s + cents(r[k]), 0) / 100;
+  const sum = (key, name, list) => {
+    const short = list.filter(r => r.result === 'short');
+    return { key, name, claims: claimsOf(list), short_claims: claimsOf(short), lines: short.reduce((s, r) => s + r.lines, 0), expected: add(short, 'expected'), allowed: add(short, 'allowed'), short: add(short, 'short') };
+  };
+  const split = (list, keyOf) => { const by = new Map(); list.forEach(r => { const k = keyOf(r); if (!by.has(k)) by.set(k, []); by.get(k).push(r); }); return [...by]; };
+  const group = (keyOf, nameOf) => split(compared, keyOf).map(([k, list]) => sum(k, nameOf(list[0]), list)).sort((a, b) => b.short - a.short || b.claims - a.claims);
+  const service = r => [r.proc_code ?? r.rev_code ?? 'No code', r.modifier].filter(Boolean).join(' ');
+  const payerKey = x => x.payer_id ?? `n:${(x.payer_name ?? '').toUpperCase()}`;
+  const payerName = x => payers.find(p => p.id === x.payer_id)?.name ?? x.payer_name ?? 'Unknown payer';
+
+  const noRate = r => ['no_rate', 'no_rate_date'].includes(r.why);
+  const unknownRows = rows.filter(r => r.result === 'unknown');
+  const unknown = split(unknownRows, r => [r.why, payerKey(r.file), noRate(r) ? r.proc_code ?? r.rev_code : ''].join('|'))
+    .map(([key, list]) => ({ key, why: list[0].why, payer: payerName(list[0].file), service: noRate(list[0]) ? list[0].proc_code ?? list[0].rev_code ?? '' : '', claims: claimsOf(list), billed: add(list, 'billed') }))
+    .sort((a, b) => b.claims - a.claims || b.billed - a.billed);
+
+  let recovery = null;
+  if (appeals) {
+    const codes = a => String(a.denial_code ?? '').split(' ').filter(Boolean);
+    const about = appeals.filter(a => a.active !== false && a.status !== 'withdrawn' && mine(a) && codes(a).includes(UNDERPAID));
+    const only = about.filter(a => codes(a).length === 1);
+    const inRange = a => ['won', 'partial', 'lost'].includes(a.status) && a.decided_on >= from && a.decided_on <= to;
+    const decided = only.filter(inRange), waiting = only.filter(a => ['sent', 'received'].includes(a.status));
+    recovery = {
+      recovered: add(decided, 'recovered'), appealed: add(decided, 'amount'), decided: decided.length,
+      waiting: { count: waiting.length, amount: add(waiting, 'amount') }, mixed: about.filter(a => codes(a).length > 1 && (inRange(a) || ['sent', 'received'].includes(a.status))).length,
+    };
+  }
+  return {
+    total: { ...sum('total', 'Total', compared), all_claims: claimsOf(rows), unknown_claims: claimsOf(unknownRows) },
+    byPayer: group(r => payerKey(r.file), r => payerName(r.file)),
+    byClient: group(r => r.file.client_id, r => clients.find(c => c.id === r.file.client_id)?.name ?? 'Client'),
+    byCode: group(service, service), unknown, recovery,
+  };
+}

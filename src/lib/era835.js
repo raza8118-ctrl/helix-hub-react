@@ -86,7 +86,7 @@ function finishClaim(c, no) {
   else if (denied > 0) outcome = 'partial';
   else outcome = c.paid > 0 ? 'paid' : 'zero';
   const lineAllowed = c.lines.some(l => l.allowed != null) ? c.lines.reduce((s, l) => s + (l.allowed ?? 0), 0) : null;
-  const allowed = c.allowed ?? lineAllowed;
+  const allowed = lineAllowed ?? c.allowed;      // the lines first: some payers put the billed amount in the claim's AU field
   return {
     claim_no: no, outcome, status_code: c.status, billed: money(c.billed), paid: money(c.paid), patient_resp: money(c.patient),
     allowed: allowed == null ? null : money(allowed), denied: money(denied), balanced: c.billed - adjTotal === c.paid,

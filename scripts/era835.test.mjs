@@ -53,6 +53,12 @@ test('CO-279 on a paid line is a price cut; on an unpaid line it is a denial', (
   assert.equal(p.service[0].lines[0].allowed, 181.42);
 });
 
+test('the claim’s allowed amount comes from its lines, not from a claim total that is really the billed amount', () => {
+  const line = 'SVC*HC:G0152*558*110**4~CAS*CO*45*448~AMT*B6*110~';
+  const { payments: [p] } = parse835(wrap(`${head('220')}CLP*X*1*1116*220*0*13*Y~AMT*AU*1116~${line}${line}CLP*X*1*90*0*90*13*Z~AMT*AU*90~CAS*PR*1*90~`));
+  assert.deepEqual(p.claims.map(c => c.allowed), [220, 90]);
+});
+
 test('OA-23 (primary payer already paid) is routine; a real denial beside it still counts', () => {
   const { payments } = parse835(wrap(`${head('20')}CLP*X*2*100*20*0*MB*ICN1~CAS*OA*23*80~CLP*X*2*100*0*0*MB*ICN2~CAS*OA*23*100~CLP*X*2*100*0*0*MB*ICN3~CAS*OA*23*70~CAS*CO*50*30~`));
   const [p] = payments;

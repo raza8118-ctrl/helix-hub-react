@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parse835 } from '../src/lib/era835.js';
-import { checkPayment, groupRows, workItems } from '../src/lib/underpaymentCore.js';
+import { checkPayment, groupRows, workItems, underpaymentResults } from '../src/lib/underpaymentCore.js';
 
 const read = (body, sub = ':') => {
   const isa = `ISA*00*          *00*          *ZZ*TESTPAYER      *ZZ*TESTAGENCY     *261201*1200*^*00501*000000001*0*T*${sub}~`;
@@ -110,4 +110,27 @@ test('worklist: underpaid claims, and one row for a claim that is also partly de
   assert.deepEqual(workItems([p], k, 1, true).map(i => [i.claim_number, i.balance, i.denial_code, i.denial_date, i.dos_from]),
     [['T1', 40, 'CO-97 UNDERPAID', '2026-12-01', '2026-11-03'], ['T2', 20, 'UNDERPAID', '2026-12-01', '2026-11-03']]);
   assert.deepEqual(workItems([p], k, 1, false).map(i => [i.claim_number, i.balance]), [['T1', 30]]);
+});
+
+test('results: totals, groups, what was not checked, wrong uploads left out', () => {
+  const file = (id, x = {}) => ({ id, client_id: 1, payer_id: 2, payer_name: 'P', paid_on: '2026-12-01', status: 'saved', active: true, ...x });
+  const row = (file_id, claim_no, result, x = {}) => ({ file_id, claim_no, proc_code: 'G0299', rev_code: null, modifier: '', result, why: null, lines: 1, billed: '250', allowed: '100', expected: '107.88', short: result === 'short' ? '7.88' : '0', ...x });
+  const files = [file(1), file(2, { client_id: 5, payer_id: null }), file(3, { active: false }), file(4, { status: 'failed' }), file(5, { paid_on: '2026-11-01' })];
+  const checks = [row(1, 1, 'short', { lines: 2 }), row(1, 1, 'unknown', { proc_code: 'G0151', why: 'no_rate', allowed: '50', expected: null }), row(1, 2, 'match'), row(2, 1, 'short', { modifier: 'UD' }),
+    row(3, 1, 'short'), row(4, 1, 'short'), row(5, 1, 'short')];
+  const range = { from: '2026-12-01', to: '2026-12-31', payers: [{ id: 2, name: 'Payer Two' }], clients: [{ id: 1, name: 'One' }] };
+  const r = underpaymentResults({ files, checks, appeals: null }, range);
+  assert.deepEqual([r.total.short, r.total.short_claims, r.total.claims, r.total.all_claims, r.total.unknown_claims, r.total.lines], [15.76, 2, 3, 3, 1, 3]);
+  assert.deepEqual(r.byPayer.map(x => [x.name, x.short]), [['Payer Two', 7.88], ['P', 7.88]]);
+  assert.deepEqual(r.byCode.map(x => x.name), ['G0299', 'G0299 UD']);
+  assert.deepEqual(r.unknown.map(x => [x.why, x.payer, x.service, x.claims]), [['no_rate', 'Payer Two', 'G0151', 1]]);
+  assert.equal(r.recovery, null);
+  assert.equal(underpaymentResults({ files, checks, appeals: null }, { ...range, clientId: 1 }).total.short, 7.88);
+});
+
+test('won back: only appeals that are about the underpayment alone', () => {
+  const a = (x = {}) => ({ client_id: 1, payer_id: 2, denial_code: 'UNDERPAID', amount: '20', recovered: '15', status: 'won', decided_on: '2026-12-10', active: true, ...x });
+  const appeals = [a(), a({ status: 'lost', recovered: null }), a({ decided_on: '2026-11-10' }), a({ status: 'sent', decided_on: null, recovered: null }), a({ denial_code: 'CO-97 UNDERPAID' }), a({ denial_code: 'CO-97' }), a({ status: 'withdrawn' })];
+  const { recovery: r } = underpaymentResults({ files: [], checks: [], appeals }, { from: '2026-12-01', to: '2026-12-31' });
+  assert.deepEqual(r, { recovered: 15, appealed: 40, decided: 2, waiting: { count: 1, amount: 20 }, mixed: 1 });
 });

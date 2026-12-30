@@ -65,7 +65,7 @@ export async function openAppealsFor(claimNumber, exceptId = null) {
  * Rows for appealResults(), for people with “View reports”: the whole company, without claim numbers or owners.
  * null = migration 61 hasn't been run; { error } = could not load.
  */
-export async function loadAppealResults({ from, to }, user) {
+export async function loadAppealResults({ from, to }, user, report = 'appeal_results') {
   const out = [];
   for (let at = 0; ; at += 1000) {
     const { data, error } = await db('appeals')
@@ -75,7 +75,7 @@ export async function loadAppealResults({ from, to }, user) {
     out.push(...(data ?? []));
     if (!data || data.length < 1000) break;
   }
-  logAudit({ actor: user, action: 'report_view', entityType: 'report', details: { report: 'appeal_results', from, to } });
+  logAudit({ actor: user, action: 'report_view', entityType: 'report', details: { report, from, to } });
   return out;
 }
 
