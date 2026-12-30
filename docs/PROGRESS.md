@@ -23,7 +23,7 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 
 ## ▶ Current step
 
-**11.6 Authorization Tracker (PO "Go" 2026-12-30) — Stage 1 BUILT + TESTED, waiting for PO approval. Do not start Stage 2 before it.** Three stages, stop for approval after each.
+**11.6 Authorization Tracker (PO "Go" 2026-12-30) — Stage 1 DONE (PO "Approved", 2026-12-30). Stage 2 IN PROGRESS (no database change).** Three stages, stop for approval after each.
 - **Stage 1 tracker:** page Authorizations (To send, Waiting for decision, Active, Needs action, Finished). Client, payer, service, new/renewal, visits asked/approved/used, start/end, sent how/when, decision due,
   status (to send, sent, more info needed, approved, partly approved, denied, withdrawn, ended), owner. Decision date and usual end date from `payer_auth_rules` (editable). Renew by = end minus the payer's
   decision time and a few spare days; no rule → 14 days before the end. Needs action: decision overdue, renewal due, 80% of visits used, ended without a renewal. Renew button (linked). Client Handover sheet.
