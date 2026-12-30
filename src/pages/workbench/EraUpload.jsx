@@ -17,7 +17,8 @@ const day = iso => iso ? new Date(`${iso}T00:00:00`).toLocaleDateString(undefine
  * ⬆ Upload remits (roadmap 11.1): client → 835 file(s) → preview → save. The files are read in this browser; only amounts
  * and codes are saved. A remit that is already saved is skipped. Stage 3: “Save + send” also makes a Smart Worklist from the
  * denied claims; it has to happen here, because claim numbers aren’t kept with the remit. 11.4: each service line is
- * compared with the client’s contract rates, and underpaid claims can go to the same worklist.
+ * compared with the client’s contract rates, and underpaid claims can go to the same worklist. 11.5: PDF EOBs too, refused
+ * when they don’t add up; a payment that looks already saved is left out until the user says it is a different one.
  */
 export default function EraUpload({ ctx, codes, saved, user, onClose, onDone }) {
   const [clientId, setClientId] = useState('');
@@ -32,6 +33,7 @@ export default function EraUpload({ ctx, codes, saved, user, onClose, onDone }) 
   const [unsent, setUnsent] = useState(null);     // remits saved, but their worklist failed: { payments, saved }
   const [rates, setRates] = useState(null);       // { client, rows } — rows null = could not be read
   const [withShort, setWithShort] = useState(true);
+  const [different, setDifferent] = useState([]); // look-alikes the user says are other payments: client|fingerprint
   const pickNo = useRef(0);
   const canSend = canSendDenials(user);
 
@@ -47,7 +49,7 @@ export default function EraUpload({ ctx, codes, saved, user, onClose, onDone }) 
   async function pick(list) {
     const files = [...(list ?? [])];
     const no = ++pickNo.current;
-    setError(''); setRead(null);
+    setError(''); setRead(null); setDifferent([]);
     if (!files.length) return setBusy('');
     setBusy('reading');
     const r = await readEraFiles(files, ctx.payers);
@@ -65,7 +67,10 @@ export default function EraUpload({ ctx, codes, saved, user, onClose, onDone }) 
   const ratesReady = !cid || rates?.client === cid;
   const rateRows = ratesReady && cid ? rates.rows : null;
   const payments = useMemo(() => (read ? markSaved(read.payments, saved, cid) : []), [read, saved, cid]);
-  const fresh = useMemo(() => payments.filter(p => !p.saved && !p.repeat), [payments]);
+  const alikeKey = p => `${cid}|${p.fingerprint}`;
+  const alike = payments.filter(p => !p.saved && !p.repeat && p.similar);
+  const fresh = useMemo(() => payments.filter(p => !p.saved && !p.repeat && (!p.similar || different.includes(`${cid}|${p.fingerprint}`))), [payments, different, cid]);
+  const leftOut = alike.filter(p => !different.includes(alikeKey(p))).length;
   const byCode = useMemo(() => totalsByCode(fresh).filter(t => t.is_denial), [fresh]);
   const missing = useMemo(() => missingCodes(fresh, codes), [fresh, codes]);
   const checks = useMemo(() => (rateRows ? fresh.map(p => checkPayment(p, rateRows, cid)) : []), [fresh, rateRows, cid]);
@@ -117,7 +122,7 @@ export default function EraUpload({ ctx, codes, saved, user, onClose, onDone }) 
 
   if (unsent) {
     return (
-      <Modal title="⬆ Upload remits (835)" onClose={saving ? () => {} : close} wide>
+      <Modal title="⬆ Upload remits" onClose={saving ? () => {} : close} wide>
         <Notice tone="warn" icon="⚠">
           {unsent.saved} payment{unsent.saved === 1 ? ' is' : 's are'} saved, but the worklist could not be made. Try again now: the claim numbers are lost when this window closes.
         </Notice>
@@ -130,7 +135,7 @@ export default function EraUpload({ ctx, codes, saved, user, onClose, onDone }) 
   }
 
   return (
-    <Modal title="⬆ Upload remits (835)" onClose={saving ? () => {} : onClose} wide>
+    <Modal title="⬆ Upload remits" onClose={saving ? () => {} : onClose} wide>
       <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'minmax(0, 1fr)' }}>
       <div className="row" style={{ gap: 12, flexWrap: 'wrap', alignItems: 'flex-start' }}>
         <Field label="Client" required style={{ flex: '1 1 220px' }}>
@@ -139,8 +144,8 @@ export default function EraUpload({ ctx, codes, saved, user, onClose, onDone }) 
             {ctx.clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         </Field>
-        <Field label="835 file(s)" required hint="From Waystar, Availity or the payer. One or more." style={{ flex: '1 1 260px' }}>
-          <input type="file" multiple accept=".835,.txt,.edi,.era,.x12,.dat,.rmt" onChange={e => pick(e.target.files)} disabled={saving} />
+        <Field label="835 or PDF EOB file(s)" required hint="Use the 835 when you have it. PDF EOBs from the clearinghouse work too, but not scans." style={{ flex: '1 1 260px' }}>
+          <input type="file" multiple accept=".835,.txt,.edi,.era,.x12,.dat,.rmt,.pdf" onChange={e => pick(e.target.files)} disabled={saving} />
         </Field>
       </div>
       <Notice icon="🔒">The files are read on this computer. Patient names and IDs are never saved. Claim numbers and dates of service are only kept if you send claims to the Smart Worklist, which wipes them after 90 days.</Notice>
@@ -157,7 +162,7 @@ export default function EraUpload({ ctx, codes, saved, user, onClose, onDone }) 
               {payments.map((p, i) => (
                 <tr key={`${p.fingerprint}${i}`}>
                   <td style={{ minWidth: 210 }}>
-                    <div>{p.payer_name ?? 'No payer name'}</div>
+                    <div>{p.payer_name ?? 'No payer name'} {p.from_pdf && <Badge>PDF</Badge>}</div>
                     {!p.saved && !p.repeat && (
                       <select aria-label={`Payer in the directory for ${p.payer_name ?? 'this payment'}`} value={p.payer_id ?? ''} onChange={e => setPayer(p, e.target.value)} disabled={saving}>
                         <option value="">⚠ Not in the directory</option>
@@ -169,7 +174,15 @@ export default function EraUpload({ ctx, codes, saved, user, onClose, onDone }) 
                     {p.saved ? <Badge>Already saved</Badge> : p.repeat ? <Badge>Twice in these files</Badge>
                       : p.balanced ? <Badge tone="good">Balanced</Badge>
                         : <Badge tone="bad" title={p.difference ? `Off by ${usd(p.difference)}` : `${p.unbalanced_claims} claim(s) don’t add up`}>{p.difference ? `Off by ${usd(p.difference)}` : `${p.unbalanced_claims} claim(s) off`}</Badge>}
-                    {p.similar && <div><Badge tone="warn" title="This client already has a payment with the same date and amount">Looks already saved</Badge></div>}
+                    {p.similar && !p.saved && !p.repeat && (
+                      <div>
+                        <Badge tone="warn" title={p.similar === 'saved' ? 'This client already has a payment with the same date and amount' : 'Another payment in these files has the same date and amount'}>
+                          {p.similar === 'saved' ? 'Looks already saved' : 'Looks like the same payment twice'}
+                        </Badge>
+                        <Check checked={different.includes(alikeKey(p))} disabled={saving}
+                          onChange={e => setDifferent(d => (e.target.checked ? [...d, alikeKey(p)] : d.filter(k => k !== alikeKey(p))))}>It’s a different payment</Check>
+                      </div>
+                    )}
                   </td>
                   <td style={{ whiteSpace: 'nowrap' }}>{day(p.paid_on)}</td>
                   <td className="muted">{p.trace ?? '—'}</td>
@@ -183,7 +196,8 @@ export default function EraUpload({ ctx, codes, saved, user, onClose, onDone }) 
             </tbody>
           </Table>
 
-          {fresh.length === 0 ? <Notice tone="info">Everything in {read.payments.length === 1 ? 'this file' : 'these files'} is already saved.</Notice> : (
+          {leftOut > 0 && <Notice tone="warn" icon="⚠">{leftOut === 1 ? '1 payment has' : `${leftOut} payments have`} the same date and amount as another one, so {leftOut === 1 ? 'it is' : 'they are'} left out to avoid counting it twice. Tick “It’s a different payment” if it really is another check.</Notice>}
+          {fresh.length === 0 ? leftOut === 0 && <Notice tone="info">Everything in {read.payments.length === 1 ? 'this file' : 'these files'} is already saved.</Notice> : (
             <>
               <p className="text-sm">
                 <b>{fresh.length}</b> payment{fresh.length === 1 ? '' : 's'} to save · billed <b>{usd(sum('billed'))}</b> · paid <b>{usd(sum('paid'))}</b> · denied <b>{usd(sum('denied'))}</b>

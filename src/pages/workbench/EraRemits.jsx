@@ -60,7 +60,7 @@ export default function EraRemits({ user }) {
   return (
     <div className="fg-page">
       <div className="fg-bar">
-        <span className="fg-date">Upload 835 remits to see what was paid, what was denied and why.</span>
+        <span className="fg-date">Upload 835 remits or PDF EOBs to see what was paid, what was denied and why.</span>
         {files && <Button variant="primary" size="sm" onClick={() => { setDone(null); setUploading(true); }}>⬆ Upload remits</Button>}
       </div>
       {done && (
@@ -88,7 +88,7 @@ export default function EraRemits({ user }) {
                   <Check inline checked={showInactive} onChange={e => setShowInactive(e.target.checked)}>Show inactive</Check>
                 </>
               )}>
-              {rows.length === 0 ? <EmptyState icon="💵" title="No remits yet">Upload an 835 file to start.</EmptyState> : (
+              {rows.length === 0 ? <EmptyState icon="💵" title="No remits yet">Upload an 835 file or a PDF EOB to start.</EmptyState> : (
                 <Table dense>
                   <thead><tr><th>Date</th><th>Client</th><th>Payer</th><th className="num">Payment</th><th className="num">Claims</th><th className="num">Denied</th><th className="num">Partly</th><th className="num">Denied $</th><th>Check</th><th>Uploaded</th><th /></tr></thead>
                   <tbody>

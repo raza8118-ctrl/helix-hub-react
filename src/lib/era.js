@@ -8,6 +8,7 @@ import { hasAccess } from './access';
 import { findCode } from './denials';
 import { matchPayerName, addDeadlines, saveWorklist } from './worklist';
 import { parse835, totalsByCode } from './era835';
+import { isPdf, readEobPdf } from './eobPdf';
 import { loadAppealResults } from './appealTracker';
 
 export const canManageEra = user => hasAccess(user, 'era_manage');
@@ -24,31 +25,42 @@ async function fingerprintOf(text) {
   return [...new Uint8Array(hash)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** Reads the picked files. → { payments (with payer_id matched and a fingerprint), errors: [{ name, message }] } */
+/** Reads the picked files: 835, or a PDF EOB (11.5), which is turned into 835 text first. → { payments (with payer_id matched and a fingerprint), errors: [{ name, message }] } */
 export async function readEraFiles(files, payers) {
   const payments = [], errors = [];
   const seen = new Set();
   for (const file of files) {
     if (file.size > MAX_MB * 1024 * 1024) { errors.push({ name: file.name, message: `Larger than ${MAX_MB} MB.` }); continue; }
+    const pdf = isPdf(file);
     let r;
-    try { r = parse835(await file.text()); } catch { r = { error: 'This file could not be read.' }; }
+    try {
+      const eob = pdf ? await readEobPdf(file) : { text: await file.text() };
+      r = eob.error ? eob : parse835(eob.text);
+    } catch { r = { error: 'This file could not be read.' }; }
     if (r.error) { errors.push({ name: file.name, message: r.error }); continue; }
     for (const { canonical, ...p } of r.payments) {
       const fingerprint = await fingerprintOf(canonical);
-      payments.push({ ...p, fingerprint, repeat: seen.has(fingerprint), payer_id: matchPayerName(payers, p.payer_name)?.id ?? null });
+      payments.push({ ...p, from_pdf: pdf, fingerprint, repeat: seen.has(fingerprint), payer_id: matchPayerName(payers, p.payer_name)?.id ?? null });
       seen.add(fingerprint);
     }
   }
   return { payments, errors };
 }
 
-/** Marks what is already saved: saved = the same remit; similar = same client, date and amount (e.g. from another portal). */
+/** Same date and amount. A $0 remit has no amount to go by, so its claims and billed amount have to match too. */
+const sameMoney = (a, b) => a.paid_on === b.paid_on && Number(a.payment_total) === Number(b.payment_total)
+  && (Number(a.payment_total) !== 0 || (a.claim_count === b.claim_count && Number(a.billed) === Number(b.billed)));
+
+/**
+ * Marks what is already saved: saved = the same remit; similar = 'saved' (this client has one with the same date and amount,
+ * e.g. its 835 or PDF, or from another portal) or 'files' (a PDF next to such a payment in the picked files).
+ */
 export function markSaved(payments, saved, clientId) {
   const live = saved.filter(f => f.active && f.status === 'saved');
-  return payments.map(p => {
+  return payments.map((p, i) => {
     const same = live.find(f => f.fingerprint === p.fingerprint) ?? null;
-    const similar = !same && p.payment_total !== 0
-      && live.some(f => f.client_id === clientId && f.paid_on === p.paid_on && Number(f.payment_total) === p.payment_total);
+    const twin = p.from_pdf && !p.repeat && payments.some((x, n) => n !== i && !x.repeat && (!x.from_pdf || n < i) && sameMoney(x, p));
+    const similar = same ? null : live.some(f => f.client_id === clientId && sameMoney(f, p)) ? 'saved' : twin ? 'files' : null;
     return { ...p, saved: same, similar };
   });
 }
@@ -111,7 +123,7 @@ async function savePayment(p, check, clientId, user, onRows) {
     return { error: 'Not everything arrived, so this payment was not counted. Please upload it again.' };
   }
   logAudit({ actor: user, action: 'era_upload', entityType: 'era_file', entityId: id,
-    details: { client_id: clientId, payer_id: p.payer_id, claims: p.claim_count, denied: p.denied_count, partial: p.partial_count, balanced: p.balanced, underpaid: check?.counts.short ?? 0, short: check?.short ?? 0 } });
+    details: { client_id: clientId, payer_id: p.payer_id, claims: p.claim_count, denied: p.denied_count, partial: p.partial_count, balanced: p.balanced, from_pdf: !!p.from_pdf, underpaid: check?.counts.short ?? 0, short: check?.short ?? 0 } });
   return { ok: true };
 }
 
