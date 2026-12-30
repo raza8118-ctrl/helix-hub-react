@@ -28,6 +28,10 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
   _may); one narrow function sets only clients.active, so a grantee can close / bring back but not edit a client; clientHandover.js calls it.
 - Order: build → wip → ask PO → run 63 → test roles in Test Co (inside the database, rolled back) → main. 63 must run BEFORE the code reaches main.
 - Not covered: signed-in staff can still read the record; claim tables keep the "signed in" rule.
+- **Migration 63 `20261231_client_handover_rules.sql` RUN 2026-12-30 (PO "Yes, run it").** Code is on wip only (9a08d07); main still has the old way,
+  which keeps working for admins. Role test in Test Co (made-up users, all undone): admin all OK; manager / team member WITH the grant = change
+  record + close + bring back, rename refused; without it, supervisor and signed-out = refused; another company refused; payers / SOPs / claims as before.
+- LEFT: close + bring back once on the real page in Test Co (needs the PO to sign in as owner on localhost:5173/owner), then push to main.
 
 **Review checks after 11.3 (PO asked, 2026-12-30)**
 - **3Gen data change (PO "Yes, change them"):** payer_limits 2, 5, 8, 17 (corrected claim: Medicare CGS / Palmetto / NGS, BCBSTX PPO) now count from
