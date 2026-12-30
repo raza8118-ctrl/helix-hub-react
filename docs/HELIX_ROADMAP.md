@@ -91,7 +91,7 @@ How we build: one step at a time → test → git commit → next step. Tick `[x
 - [x] 11.3 Client Handover: one Excel file with everything held for a client who leaves → close-out, claim details wiped, proof PDF.
 - [x] 11.4 Underpayment Finder: contract rates per client and payer → every remit line checked at upload → short claims to the worklist → dollars short and recovered.
 - [x] 11.5 PDF EOB reading: Upload remits also takes PDF EOBs (clearinghouse layout with text), read in the browser, refused when the amounts don’t add up.
-- [ ] 11.6 Authorization Tracker: authorizations from “to send” to finished, renew-by dates, visits used, results (3 stages).
+- [x] 11.6 Authorization Tracker: authorizations from “to send” to finished, renew-by dates, visits used, results (3 stages).
 
 ---
 
