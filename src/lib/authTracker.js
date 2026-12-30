@@ -113,6 +113,24 @@ export async function saveAuthImport({ adds, updates }, user, onProgress) {
 }
 
 /**
+ * Rows for authResults(), for people with “View reports”: the whole company, without authorization numbers.
+ * null = migration 66 hasn't been run; { error } = could not load.
+ */
+export async function loadAuthResults({ from, to }, user) {
+  const out = [];
+  for (let at = 0; ; at += 1000) {
+    const { data, error } = await db('authorizations')
+      .select('id,client_id,payer_id,service,previous_id,visits_requested,visits_approved,ends_on,no_renewal,sent_on,decided_on,decision,end_reason,status,owner_emp_id,created_by,closed_at,active')
+      .eq('active', true).order('id').range(at, at + 999);
+    if (error) return at === 0 && ['42P01', 'PGRST205'].includes(error.code) ? null : { error: 'The authorizations could not be loaded. Please try again.' };
+    out.push(...(data ?? []));
+    if (!data || data.length < 1000) break;
+  }
+  logAudit({ actor: user, action: 'report_view', entityType: 'report', details: { report: 'authorization_results', from, to } });
+  return out;
+}
+
+/**
  * What these people have to follow up on their authorizations: [{ row, due, what, field }]. An error just means the tracker isn't
  * set up. A renewal can belong to someone else, so the renewals are looked up separately.
  */
