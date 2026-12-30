@@ -5,10 +5,14 @@ import { db } from './supabase';
 import { CODE_SETS, normRef, displayRef, setOf } from './refCodes';
 import { stampsReady, basicPreview } from './smartImport';
 import { CODE_TYPES, normCode, typeOf } from './denials';
-import { toDate } from './worklist';
+import { PHI_HEADER, toDate } from './worklist';
+import { loadAllAuths, loadAuthRules, saveAuthImport } from './authTracker';
+import { planAuthImport, readAuthRow } from './authImportCore';
+import { STATUSES as AUTH_STATUSES } from './authTrackerCore';
+import { today } from './helpers';
 import { saveImport } from './payerRates';
 import { ALL_CODE, RATE_TYPES, cleanRate, planImport, rateProblem, rateText, realDate } from './payerRatesCore';
-import { DEPARTMENTS, LIMIT_TYPES, labelOf } from './payerOptions';
+import { AUTH_METHODS, AUTH_SERVICES, DEPARTMENTS, LIMIT_TYPES, labelOf } from './payerOptions';
 
 export const COMMON_TIPS = [
   'One row per item — no merged cells or totals rows.',
@@ -924,8 +928,64 @@ function payerRatesType() {
   return type;
 }
 
-/** A fresh data type by id (each import gets its own, so nothing is shared between two open imports). */
-export function importType(id) {
+// ctx (from the Authorizations page) = { user, people: who they can be given to, mayChange(row) }
+function authorizationsType(ctx) {
+  let rows = [], before = '';
+  const label = v => `${v.client || 'No client'} · ${v.payer || 'No payer'} · ${v.service || 'No service'}`;
+  const plan = (list, overwrite) => planAuthImport(rows, list, { overwrite, mayChange: ctx.mayChange, today: today() });
+  const print = p => JSON.stringify([p.adds.map(r => r.rowNum), p.updates.map(u => [u.existing.id, u.existing.updated_at])]);
+  let overwriting = false;
+  return {
+    id: 'authorizations', title: 'Authorizations', entity: 'authorization', sheetName: 'Authorizations', privateFile: true, blocked: PHI_HEADER,
+    intro: 'Current authorizations: the ones that are active, waiting for a decision or still to be sent. Finished ones are left out.',
+    fields: [
+      { key: 'client', label: 'Client', required: true, example: 'Sunrise Home Health', synonyms: ['client', 'client name', 'agency', 'agency name', 'facility'] },
+      { key: 'payer', label: 'Payer', required: true, example: 'Humana', synonyms: ['payer', 'payer name', 'payor', 'insurance'] },
+      { key: 'service', label: 'Service', required: true, example: 'Therapy', options: AUTH_SERVICES, synonyms: ['service', 'service type', 'discipline', 'type of service'] },
+      { key: 'auth_number', label: 'Authorization number', example: 'A123456', synonyms: ['authorization number', 'auth number', 'auth', 'authorization', 'auth no', 'reference number'] },
+      { key: 'status', label: 'Status', example: 'Approved', options: AUTH_STATUSES.filter(s => !s.done).map(s => ({ value: s.value, label: s.label })), synonyms: ['status', 'auth status'] },
+      { key: 'starts_on', label: 'Starts on', required: true, example: '01/05/2027', synonyms: ['starts on', 'start', 'start date', 'effective date', 'auth start', 'from'] },
+      { key: 'ends_on', label: 'Ends on', example: '03/05/2027', synonyms: ['ends on', 'end', 'end date', 'expiration date', 'expires', 'auth end', 'to', 'through'] },
+      { key: 'visits_requested', label: 'Visits asked for', example: '20', synonyms: ['visits asked for', 'visits requested', 'requested visits'] },
+      { key: 'visits_approved', label: 'Visits approved', example: '20', synonyms: ['visits approved', 'approved visits', 'authorized visits', 'visits authorized', 'visits'] },
+      { key: 'visits_used', label: 'Visits used', example: '4', synonyms: ['visits used', 'used visits', 'used', 'visits completed'] },
+      { key: 'renew_by', label: 'Renew by', example: '', synonyms: ['renew by', 'renewal date', 'renewal due'] },
+      { key: 'kind', label: 'New or renewal', example: 'New', synonyms: ['new or renewal', 'request type'] },
+      { key: 'sent_on', label: 'Sent on', example: '12/28/2026', synonyms: ['sent on', 'sent date', 'submitted', 'submitted on', 'date submitted', 'request date'] },
+      { key: 'sent_method', label: 'Sent by', example: 'Portal', options: AUTH_METHODS, synonyms: ['sent by', 'method', 'submit method'] },
+      { key: 'decision_due', label: 'Decision expected', example: '', synonyms: ['decision expected', 'decision due'] },
+      { key: 'decided_on', label: 'Decision date', example: '12/30/2026', synonyms: ['decision date', 'approved on', 'approval date'] },
+      { key: 'owner', label: 'Owner', example: '', options: (ctx.people ?? []).map(p => ({ value: p.emp_id, label: p.name ?? p.emp_id })), synonyms: ['owner', 'assigned to', 'employee', 'employee id'] },
+    ],
+    tips: ['Client and payer names must match the lists in Helix Hub.', 'Columns with patient details can’t be chosen, so they are never saved. You can leave them in the file.',
+      'No status? A row with a number and an end date counts as Approved.', 'No owner? They are given to you.', 'To update “Visits used” from a file, tick “Overwrite existing values” in the preview.'],
+    labelOf: label,
+    preview: async (input, { overwrite = false } = {}) => {
+      const [existing, clients, payers, rules] = await Promise.all([loadAllAuths(), allRows('clients'), allRows('payers'), loadAuthRules()]);
+      if (!existing || !clients || !payers) throw new Error('The Authorization Tracker isn’t set up in this workspace yet, or could not be read.');
+      const look = { clients, payers, rules, people: ctx.people ?? [], user: ctx.user, today: today(), toDate };
+      const errors = [];
+      rows = [];
+      for (const r of input.records ?? []) {
+        const got = readAuthRow(r.values, look);
+        if (got.why) errors.push({ rowNum: r.rowNum, label: label(r.values), why: got.why }); else rows.push({ rowNum: r.rowNum, ...got, label: label(r.values) });
+      }
+      overwriting = overwrite;
+      const p = plan(existing, overwrite);
+      before = print(p);
+      const old = p.adds.filter(r => ['approved', 'partial'].includes(r.values.status) && !r.values.renew_by).length;
+      return { ...p, errors: [...errors, ...p.errors].sort((a, b) => a.rowNum - b.rowNum), note: old ? `${old} without a renewal date.` : null };
+    },
+    save: async (preview, { user }, onProgress) => {
+      const fresh = await loadAllAuths();
+      if (!fresh || print(plan(fresh, overwriting)) !== before) throw new Error('Authorizations were changed since this preview. Go back and choose Preview again.');
+      return saveAuthImport(preview, user, onProgress);
+    },
+  };
+}
+
+/** A fresh data type by id (each import gets its own, so nothing is shared between two open imports). ctx = data from its page. */
+export function importType(id, ctx) {
   switch (id) {
     case 'ref_codes': return refCodesType();
     case 'payers':    return payersType();
@@ -934,6 +994,7 @@ export function importType(id) {
     case 'sops':         return sopsType();
     case 'clients':      return clientsType();
     case 'payer_rates':  return payerRatesType();
+    case 'authorizations': return authorizationsType(ctx);
     default: return null;
   }
 }

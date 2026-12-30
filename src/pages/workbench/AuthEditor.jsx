@@ -28,19 +28,19 @@ function CountField({ label, value, onChange, hint, min = 1, required }) {
   );
 }
 
-function SentFields({ v, set, rule }) {
+function SentFields({ v, set, rule, optional }) {
   const [touched, setTouched] = useState(!!v.decision_due && v.decision_due !== decisionDue(rule, v.sent_on));   // the person's own date
   const days = rule?.turnaround_days > 0 ? rule.turnaround_days : null;
   return (
     <div className="row" style={row}>
-      <DateField label="Sent on" required max={today()} value={v.sent_on} onChange={d => set({ sent_on: d, ...(touched ? {} : { decision_due: decisionDue(rule, d) }) })} />
-      <Field label="Sent by" required style={wide}>
+      <DateField label="Sent on" required={!optional} hint={optional ? 'Leave empty if you don’t know' : null} max={today()} value={v.sent_on} onChange={d => set({ sent_on: d, ...(touched ? {} : { decision_due: decisionDue(rule, d) }) })} />
+      <Field label="Sent by" required={!optional || !!v.sent_on} style={wide}>
         <select value={v.sent_method ?? ''} onChange={e => set({ sent_method: e.target.value })}>
           <option value="">— Choose —</option>
           {AUTH_METHODS.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
         </select>
       </Field>
-      <DateField label="Decision expected" required value={v.decision_due} onChange={d => { setTouched(true); set({ decision_due: d }); }}
+      <DateField label="Decision expected" required={!optional || !!v.sent_on} value={v.decision_due} onChange={d => { setTouched(true); set({ decision_due: d }); }}
         hint={days ? `Payer rule: ${days} working day${days === 1 ? '' : 's'}` : `No payer rule, so ${DECISION_WORKDAYS} working days. Change it if you know better.`} />
     </div>
   );
@@ -109,7 +109,7 @@ export default function AuthEditor({ item, start, ctx, rules, people, names, use
   }
 
   return (
-    <Modal title={item ? `Edit ${authRef(item.id)}` : start?.previous_id ? `Renew ${authRef(start.previous_id)}` : 'Add an authorization'} onClose={saving ? () => {} : onClose} wide>
+    <Modal title={item ? `Edit ${authRef(item.id)}` : start?.previous_id ? `Renew ${authRef(start.previous_id)}` : start ? 'Track this authorization' : 'Add an authorization'} onClose={saving ? () => {} : onClose} wide>
       <div style={grid}>
         <div className="row" style={row}>
           <Field label="Client" required style={{ flex: '1 1 220px' }}>
@@ -161,10 +161,10 @@ export default function AuthEditor({ item, start, ctx, rules, people, names, use
             </div>
           </Field>
         )}
-        {(v.status !== 'to_send' && (!item || item.sent_on)) && <SentFields v={v} set={set} rule={rule} />}
+        {(v.status !== 'to_send' && (!item || item.sent_on)) && <SentFields v={v} set={set} rule={rule} optional={!item && approved} />}
         {(approved || v.status === 'denied') && (
           <div className="row" style={row}>
-            <DateField label="Decision date" required max={today()} value={v.decided_on} onChange={d => set({ decided_on: d })} />
+            <DateField label="Decision date" required={!!v.sent_on} max={today()} value={v.decided_on} onChange={d => set({ decided_on: d })} />
             {approved && item && <CountField label="Visits used" min={0} value={v.visits_used} onChange={n => set({ visits_used: n, used_on: today() })} />}
           </div>
         )}

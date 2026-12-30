@@ -18,7 +18,14 @@ const cell = v => (v == null ? '' : String(v).trim());
 /** Every sheet as rows of text cells. → [{ name, rows }] */
 export async function readWorkbook(file) {
   const XLSX = await import('xlsx');
-  const wb = XLSX.read(await file.arrayBuffer(), { cellDates: true });
+  // CSV: keep every cell as typed. Otherwise "2026-12-01" lands a day early in US time zones and numbers lose leading zeros
+  const wb = XLSX.read(await file.arrayBuffer(), { cellDates: true, raw: /\.csv$/i.test(file.name ?? '') });
+  // Long whole numbers that Excel shows as 1.23E+11: use the full number (Excel itself keeps only 15 digits)
+  for (const ws of Object.values(wb.Sheets)) {
+    for (const [ref, c] of Object.entries(ws)) {
+      if (ref[0] !== '!' && c.t === 'n' && /E\+/i.test(c.w ?? '') && Number.isInteger(c.v) && Math.abs(c.v) < 1e15) c.w = String(c.v);
+    }
+  }
   return wb.SheetNames.map(name => ({
     name,
     rows: XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: '', raw: false, dateNF: 'mm/dd/yyyy' })
@@ -147,7 +154,7 @@ export async function basicPreview(type, records, { overwrite = false } = {}, on
 export async function runImport(type, preview, { fileName, options = {} }, user, onProgress) {
   const stamp = { import_file: fileName, imported_at: new Date().toISOString() };
   const result = await type.save(preview, { stamp, options, user }, onProgress);
-  const details = { file: fileName, type: type.id, ...result, skipped: preview.dups.length, errors: preview.errors.length };
+  const details = { ...(type.privateFile ? {} : { file: fileName }), type: type.id, ...result, skipped: preview.dups.length, errors: preview.errors.length };
   logAudit({ actor: user, action: 'smart_import', entityType: type.entity ?? type.id, details });
   if (inMasterWorkspace() || user?.isOwner) {
     const owner = getOwnerSession();

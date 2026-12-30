@@ -11,6 +11,8 @@ import {
 import { daysTo, teamOf, visibleTo } from '../../lib/appealTrackerCore';
 import { peekRecord, clearRecord } from '../../lib/navigate';
 import AuthEditor, { AuthStep } from './AuthEditor';
+import AuthVisits from './AuthVisits';
+import SmartImport from '../../components/shared/SmartImport';
 import CopyButton from '../../components/shared/CopyButton';
 import { confirmDialog, alertDialog } from '../../components/shared/Dialog';
 import { Card, Table, Badge, Notice, Button, LinkButton, Check, EmptyState } from '../../components/ui';
@@ -35,7 +37,7 @@ export default function AuthTracker({ user }) {
   const [owner, setOwner] = useState('');
   const [showInactive, setShowInactive] = useState(false);
   const [limit, setLimit] = useState(SHOW);
-  const [modal, setModal] = useState(null);               // { kind: 'add' | 'edit' | 'renew' | 'send' | 'decide' | 'visits' | 'finish', item }
+  const [modal, setModal] = useState(null);               // { kind: 'add' | 'import' | 'counts' | 'edit' | 'renew' | 'send' | 'decide' | 'visits' | 'finish', item }
   const [busy, setBusy] = useState(null);
   const [done, setDone] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
@@ -78,6 +80,7 @@ export default function AuthTracker({ user }) {
   const count = key => live.filter(a => attention(a, all, day).some(x => key.includes(x.key))).length;
   const owners = [...new Set(seen.map(a => a.owner_emp_id))];
 
+  const activeShown = live.filter(a => isActive(a) && !a.cleared).sort((a, b) => clientName(a.client_id).localeCompare(clientName(b.client_id)) || a.id - b.id);
   const reload = () => setReloadKey(k => k + 1);
   const saved = (row, text) => { setModal(null); setDone(text ?? `${authRef(row.id)} saved.`); reload(); };
 
@@ -153,7 +156,13 @@ export default function AuthTracker({ user }) {
     <div className="fg-page wl-page">
       <div className="fg-bar">
         <span className="fg-date">Every authorization from “to send” to finished, with its renewal date and visits used.</span>
-        {Array.isArray(rows) && <Button variant="primary" size="sm" onClick={() => { setDone(''); setModal({ kind: 'add' }); }}>+ Add an authorization</Button>}
+        {Array.isArray(rows) && (
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <Button size="sm" disabled={!activeShown.length} title="For the active ones that match the search and filters" onClick={() => { setDone(''); setModal({ kind: 'counts' }); }}>Update visits used</Button>
+            {manages && <Button size="sm" disabled={!people.length} onClick={() => { setDone(''); setModal({ kind: 'import' }); }}>⬆ Import from Excel</Button>}
+            <Button variant="primary" size="sm" onClick={() => { setDone(''); setModal({ kind: 'add' }); }}>+ Add an authorization</Button>
+          </div>
+        )}
       </div>
       {done && <Notice tone="good" icon="✓">{done}</Notice>}
 
@@ -225,6 +234,13 @@ export default function AuthTracker({ user }) {
               </>
             )}
 
+      {modal?.kind === 'import' && (
+        <SmartImport typeId="authorizations" user={user} context={{ user, people: team, mayChange: a => visibleTo([a], user, people, manages).length > 0 }} onClose={() => setModal(null)} onDone={reload} />
+      )}
+      {modal?.kind === 'counts' && (
+        <AuthVisits items={activeShown} clientName={clientName} payerName={payerName} user={user} onClose={() => setModal(null)}
+          onSaved={n => { setModal(null); setDone(`Visits used updated on ${n} authorization${n === 1 ? '' : 's'}.`); reload(); }} />
+      )}
       {['add', 'edit', 'renew'].includes(modal?.kind) && (
         <AuthEditor item={modal.kind === 'edit' ? modal.item : null} start={modal.kind === 'renew' ? renewalFrom(modal.item) : null}
           ctx={ctx} rules={rules} people={manages ? team : null} names={names} user={user} onClose={() => setModal(null)}

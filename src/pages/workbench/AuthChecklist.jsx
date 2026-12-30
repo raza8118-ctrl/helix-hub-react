@@ -2,6 +2,9 @@ import { useState, useEffect } from 'react';
 import { db } from '../../lib/supabase';
 import { REQUEST_TYPES, NEEDED, buildChecklist, checklistText, addAuthFollowup } from '../../lib/authAssistant';
 import { AUTH_SERVICES } from '../../lib/payerOptions';
+import { authRef } from '../../lib/authTrackerCore';
+import { setRecord } from '../../lib/navigate';
+import TrackAuth from './TrackAuth';
 import CopyButton from '../../components/shared/CopyButton';
 import PayerSearch from '../../components/shared/PayerSearch';
 import AiTestingBanner from '../../components/shared/AiTestingBanner';
@@ -24,6 +27,8 @@ export default function AuthChecklist({ knowledge, user, lookupLabels, onOpenSou
   const [result, setResult] = useState(null);           // { checklist, sources, req }
   const [error, setError] = useState('');
   const [followup, setFollowup] = useState('');
+  const [tracking, setTracking] = useState(false);       // 11.6: adding it to the Authorizations page
+  const [tracked, setTracked] = useState(null);          // its id there
 
   const payerId = payer?.id;
   useEffect(() => {
@@ -103,9 +108,20 @@ export default function AuthChecklist({ knowledge, user, lookupLabels, onOpenSou
             </select>
           </div>
           <div className="field"><button className="btn-primary" onClick={build} disabled={!!busy || !payer}>✨ Build checklist</button></div>
+          <div className="field"><button className="btn-sm" onClick={() => { setTracked(null); setTracking(true); }} disabled={!payer} title="Add it to the Authorizations page">🔐 Track this authorization</button></div>
         </div>
         <p className="text-sm text-muted" style={{ margin: 0 }}>🔒 No patient details are asked for — only the payer, client, service and request type are sent.</p>
       </div>
+
+      {tracked && (
+        <div className="card mb-16 text-sm">✓ {authRef(tracked)} added. Note {authRef(tracked)} in the client’s system so you can find the patient.{' '}
+          <button className="btn-sm" onClick={() => { setRecord('wb_authtrack', { id: tracked }); window.dispatchEvent(new CustomEvent('helix:open-tab', { detail: 'wb_authtrack' })); }}>Open it</button>
+        </div>
+      )}
+      {tracking && (
+        <TrackAuth ctx={knowledge} user={user} onClose={() => setTracking(false)} onSaved={r => { setTracking(false); setTracked(r.id); }}
+          start={{ client_id: clientId ? Number(clientId) : '', payer_id: payer.id, service, kind: requestType === 'extension' ? 'renewal' : 'new' }} />
+      )}
 
       {busy && <div className="card mb-16 text-sm text-muted">⏳ {busy}</div>}
       {error && <div className="card mb-16 text-sm" style={{ color: 'var(--danger)' }}>{error}</div>}
@@ -141,7 +157,7 @@ export default function AuthChecklist({ knowledge, user, lookupLabels, onOpenSou
             <span className="row" style={{ gap: 6, marginLeft: 'auto', flexWrap: 'wrap' }}>
               <CopyButton value={checklistText(c, result.req)} label="📋 Copy checklist" />
               {c.claim_note && <CopyButton value={c.claim_note} label="📝 Copy claim note" />}
-              <button className="btn-sm" onClick={remind} disabled={!!followup}>⏰ Add follow-up</button>
+              <button className="btn-sm" onClick={remind} disabled={!!followup || !!tracked} title={tracked ? 'Not needed: the tracked authorization shows in Follow-ups' : undefined}>⏰ Add follow-up</button>
             </span>
           </div>
           {c.claim_note && <div className="text-sm text-muted" style={{ marginTop: 6 }}>Claim note: {c.claim_note}</div>}

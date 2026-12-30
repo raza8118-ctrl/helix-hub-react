@@ -23,11 +23,19 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 
 ## ▶ Current step
 
-**11.6 Authorization Tracker (PO "Go" 2026-12-30) — Stage 1 DONE (PO "Approved", 2026-12-30). Stage 2 IN PROGRESS (no database change).** Three stages, stop for approval after each.
+**11.6 Authorization Tracker (PO "Go" 2026-12-30) — Stage 1 DONE (PO "Approved", 2026-12-30). Stage 2 BUILT + TESTED (no database change), waiting for PO approval. Do not start Stage 3 before it.** Three stages, stop for approval after each.
 - **Stage 1 tracker:** page Authorizations (To send, Waiting for decision, Active, Needs action, Finished). Client, payer, service, new/renewal, visits asked/approved/used, start/end, sent how/when, decision due,
   status (to send, sent, more info needed, approved, partly approved, denied, withdrawn, ended), owner. Decision date and usual end date from `payer_auth_rules` (editable). Renew by = end minus the payer's
   decision time and a few spare days; no rule → 14 days before the end. Needs action: decision overdue, renewal due, 80% of visits used, ended without a renewal. Renew button (linked). Client Handover sheet.
 - **Stage 2:** Excel import with preview, quick visits-used update, Follow-ups, "Track this authorization" on the Auth checklist. **Stage 3:** results in Reports with Excel.
+- **Stage 2 as built (2026-12-30):**
+  - Import: Smart Import type `authorizations` (rules `lib/authImportCore.js`, tests `scripts/authImport.test.mjs`). Only for people who manage authorizations. Patient columns can't be chosen; the file name is not logged. Finished or ended ones refused. Same client + payer + number + overlapping dates = already there; without a number it skips only as many rows as there are already. "Overwrite" updates e.g. visits used. Stops if data changed since the preview.
+  - Update visits used: `AuthVisits.jsx` (active ones matching the filters; type the new total; a row someone else changed is not saved).
+  - Follow-ups + sidebar count + team counts: decision due, renewal due, care starts (to send), ended. Snooze moves the decision or renewal date.
+  - Auth checklist: `TrackAuth.jsx`; "Add follow-up" is off once tracked (no double reminder).
+  - Already approved when added: sent / decision dates may stay empty (Stage 3 decision time must skip these).
+  - Shared Smart Import reader fixed: CSV dates typed 2026-12-01 came out a day early; long numbers (1.23E+11) are now read in full (up to 15 digits).
+  - Tested in Test Co, made-up data. Not tested: the checklist button inside Ask Helix (switched off in Test Co; tested as a component), real manager / team member sign-in. Test rows AU-0008 to AU-0011.
 - **PHI:** no name, DOB, member ID, chart number or notes. Auth / payer reference number + start/end dates kept, wiped 90 days after finished. Real data waits for the Supabase BAA.
 - **Access:** everyone their own; supervisors their team; managers/admins all; audit log; nothing deleted. **Database:** one new table `authorizations`, migration 66 (ask before running).
 - Create `authTrackerCore.js`, `authTracker.js`, `AuthTracker.jsx`, `AuthEditor.jsx`, `authTracker.test.mjs`; change menu, page list, access list, audit labels, Client Handover, docs.

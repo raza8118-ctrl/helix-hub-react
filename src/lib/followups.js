@@ -6,6 +6,7 @@ import { addDays, today, isWknd } from './helpers';
 import { daysBetween } from './deadlines';
 import { isDone, updateItem } from './worklist';
 import { saveAppeal } from './appealTracker';
+import { authFollowups, saveAuth } from './authTracker';
 
 export const CLEAR_REMINDERS_AFTER = 90;
 export const REMINDER_ACTIONS = [
@@ -70,15 +71,16 @@ async function closedClients() {
 
 /**
  * Everything one person has to follow up: open reminders + worklist claims with a follow-up date that aren't finished +
- * decisions expected on their sent appeals (11.2).
- * Returns [{ key, kind: 'reminder' | 'worklist' | 'appeal', due, payer_id, payer_name, client_id, claim_number, what, row }].
+ * decisions expected on their sent appeals (11.2) + what is due on their authorizations (11.6).
+ * Returns [{ key, kind: 'reminder' | 'worklist' | 'appeal' | 'auth', due, payer_id, payer_name, client_id, claim_number, what, row }].
  */
 export async function loadMyFollowups(empId) {
-  const [closed, rem, wl, ap] = await Promise.all([
+  const [closed, rem, wl, ap, auths] = await Promise.all([
     closedClients(),
     db('followups').select('*').eq('emp_id', empId).eq('status', 'open'),
     db('worklist_items').select('*').eq('assigned_to', empId).eq('active', true).eq('cleared', false).not('follow_up', 'is', null),
     waitingAppeals('*').eq('owner_emp_id', empId),
+    authFollowups([empId]),
   ]);
   const out = [];
   for (const r of rem.error ? [] : rem.data ?? []) {
@@ -94,23 +96,28 @@ export async function loadMyFollowups(empId) {
     out.push({ key: `a${a.id}`, kind: 'appeal', due: a.decision_due, payer_id: a.payer_id, payer_name: a.payer_name, client_id: a.client_id,
       claim_number: a.claim_number, what: 'Appeal decision due', row: a });
   }
+  for (const { row: a, due, what, field } of auths) {
+    out.push({ key: `u${a.id}`, kind: 'auth', due, payer_id: a.payer_id, payer_name: null, client_id: a.client_id, claim_number: null, what, field, row: a });
+  }
   return out.filter(f => !closed.has(f.client_id)).sort((a, b) => a.due.localeCompare(b.due));
 }
 
 /** How many follow-ups are due (today or earlier) and overdue — for the sidebar badge and the sign-in pop-up. */
 export async function dueCounts(empId) {
   const day = today();
-  const [closed, rem, wl, ap] = await Promise.all([
+  const [closed, rem, wl, ap, auths] = await Promise.all([
     closedClients(),
     db('followups').select('due_date,client_id').eq('emp_id', empId).eq('status', 'open').lte('due_date', day),
     db('worklist_items').select('follow_up,status,client_id').eq('assigned_to', empId).eq('active', true).eq('cleared', false).lte('follow_up', day),
     waitingAppeals('decision_due,client_id').eq('owner_emp_id', empId).lte('decision_due', day),
+    authFollowups([empId]),
   ]);
   const live = r => !closed.has(r.client_id);
   const dates = [
     ...(rem.error ? [] : rem.data ?? []).filter(live).map(r => r.due_date),
     ...(wl.error ? [] : wl.data ?? []).filter(i => live(i) && !isDone(i.status)).map(i => i.follow_up),
     ...(ap.error ? [] : ap.data ?? []).filter(live).map(a => a.decision_due),
+    ...auths.filter(f => f.due <= day && live(f.row)).map(f => f.due),
   ];
   return { due: dates.length, overdue: dates.filter(d => d < day).length };
 }
@@ -131,7 +138,7 @@ export async function addReminder({ empId, clientId, payerId, claimNumber, actio
 /** Done: a reminder is closed; a worklist claim gets the chosen worklist status (counts as worked today). */
 export async function markDone(f, user, worklistStatus = 'followup') {
   let ok;
-  if (f.kind === 'appeal') return false;               // the decision is recorded in the Appeal Tracker
+  if (['appeal', 'auth'].includes(f.kind)) return false;     // recorded in the Appeal Tracker / Authorizations
   if (f.kind === 'reminder') {
     ok = await S.update('followups', { status: 'done', done_at: now(), updated_by: user.emp_id, updated_at: now() }, { id: f.row.id });
     if (ok) logAudit({ actor: user, action: 'followup_done', entityType: 'followup', entityId: f.row.id });
@@ -145,6 +152,7 @@ export async function markDone(f, user, worklistStatus = 'followup') {
 export async function snooze(f, date, user) {
   let ok;
   if (f.kind === 'appeal') return !(await saveAppeal({ ...f.row, decision_due: date }, f.row, user)).error;   // moves the expected decision
+  if (f.kind === 'auth') return !!f.field && !(await saveAuth({ ...f.row, [f.field]: date }, f.row, user)).error;            // moves the decision or renewal date
   if (f.kind === 'reminder') {
     ok = await S.update('followups', { due_date: date, snoozed_count: (f.row.snoozed_count ?? 0) + 1, updated_by: user.emp_id, updated_at: now() }, { id: f.row.id });
   } else {
@@ -174,11 +182,12 @@ export async function teamCounts(empIds) {
   if (!empIds.length) return {};
   const day = today();
   const start = new Date(`${day}T00:00:00`).toISOString();
-  const [closed, rem, wl, ap] = await Promise.all([
+  const [closed, rem, wl, ap, auths] = await Promise.all([
     closedClients(),
     db('followups').select('emp_id,status,due_date,done_at,client_id').in('emp_id', empIds).or(`status.eq.open,done_at.gte.${start}`),
     db('worklist_items').select('assigned_to,follow_up,status,client_id').in('assigned_to', empIds).eq('active', true).eq('cleared', false).lte('follow_up', day),
     waitingAppeals('owner_emp_id,decision_due,client_id').in('owner_emp_id', empIds).lte('decision_due', day),
+    authFollowups(empIds),
   ]);
   const out = Object.fromEntries(empIds.map(e => [e, { overdue: 0, today: 0, doneToday: 0 }]));
   for (const r of rem.error ? [] : rem.data ?? []) {
@@ -197,6 +206,10 @@ export async function teamCounts(empIds) {
   for (const a of ap.error ? [] : ap.data ?? []) {
     const c = out[a.owner_emp_id];
     if (c && !closed.has(a.client_id)) { if (a.decision_due < day) c.overdue++; else c.today++; }
+  }
+  for (const { row: a, due } of auths) {
+    const c = out[a.owner_emp_id];
+    if (c && due <= day && !closed.has(a.client_id)) { if (due < day) c.overdue++; else c.today++; }
   }
   return out;
 }
