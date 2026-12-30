@@ -23,13 +23,18 @@ then **↻ Sync structure**. Any new migration from now on is run when its step 
 
 ## ▶ Current step
 
-**11.5 PDF EOB reading (PO "Go" 2026-12-30) — IN PROGRESS.** One stage, no database change.
+**11.5 PDF EOB reading (PO "Go" 2026-12-30) — BUILT + TESTED, waiting for PO approval; then tick 11.5 in the roadmap.** One stage, no database change.
 - Upload remits takes PDFs next to 835 files; read in the browser only (no AI, no outside service), then the same steps as an 835 (denials, underpayments, worklist, reports).
 - Names and member IDs are dropped; claim numbers + service dates only go to the worklist (90-day wipe). Every line, claim and the check total must match the PDF's own totals,
   otherwise it is refused with the reason. Same client + date + amount already saved → must be confirmed as a different payment. The page says to prefer the 835.
 - Not covered: scans / photos, other layouts (clear message). Layout seen: UPMC and Aetna samples, both made by the same program; columns are found by their headings.
 - Create `src/lib/eobPdfCore.js`, `src/lib/eobPdf.js`, `scripts/eobPdf.test.mjs`; change `era.js`, `EraUpload.jsx`, `EraRemits.jsx` (wording). Test only with made-up PDFs in Test Co;
   the PO's two samples only on this PC with details hidden (the Aetna PDF must equal its 835).
+- **As built (2026-12-30):** the PDF's codes and amounts become 835 text in memory and go through `era835.js`, so both follow the same rules. A look-alike payment (already saved, or the PDF
+  next to its 835) is left out until "It's a different payment" is ticked; this now applies to 835 files too (before: only a warning). $0 remits are compared by claim count and billed amount.
+  The audit entry says `from_pdf`. Also changed: wording in `modules.js`.
+- **Tests:** 71/71, build OK, lint 51 (as before). Aetna PDF = its 835 (no differences), UPMC PDF balances. Test Co (made-up): saved, denied, secondary, reversal, two pages, scan, other layout,
+  broken file, wrong totals, look-alikes, phone width; left there: remits 9 and 10, a worklist with PDFT001/002/005. Not tested: a manager sign-in, other payers' PDFs, password PDFs.
 
 **11.4 Underpayment Finder (PO "Go" 2026-12-30) — Stage 1 DONE (PO "proceed further", 2026-12-30). Stage 2 DONE (PO "proceed", 2026-12-30). Stage 3 DONE (PO "Approved", 2026-12-30). Step 11.4 DONE. No next step named yet.** Three stages, PO approval after each; ask before each migration.
 - **Why:** compares the ALLOWED amount per service line with the contracted rate. Saved remits have no service lines, so the check runs during upload.

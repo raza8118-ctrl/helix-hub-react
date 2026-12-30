@@ -105,7 +105,7 @@ Each added company has a copy of every table named `co_<code>__<table>`. The hom
 | `audit_log` | Who did what to whom (write-only today) | `logAudit()` in helpers |
 | `call_logs` | Only ever deleted (EmpDetail); nothing writes it | – |
 | `rcm_store` | Key/value store (see below) | `kv` helper |
-| `era_files`, `era_claims`, `era_adjustments` | Remits (835): one row per payment / claim / code; no patient details, claim numbers or dates of service | Remits (ERA) (`EraRemits.jsx`, `lib/era.js`, reader `lib/era835.js`) |
+| `era_files`, `era_claims`, `era_adjustments` | Remits (835): one row per payment / claim / code; no patient details, claim numbers or dates of service | Remits (ERA) (`EraRemits.jsx`, `lib/era.js`, reader `lib/era835.js`; PDF EOBs: `lib/eobPdf.js`, `lib/eobPdfCore.js`) |
 | `appeals` | Tracked appeals: status, dates, $ appealed and won; claim # wiped 90 days after finishing; no patient details | Appeal Tracker (`AppealTracker.jsx`, `lib/appealTracker.js`, rules `lib/appealTrackerCore.js`) |
 | `client_handovers` | One row per handover of a leaving client: counts, dates sent / confirmed / closed / wiped; no claim numbers. Changed only by admins / owner / the Client Handover grant (migration 63); clients are closed through `set_client_active` | Client Handover (`ClientHandover.jsx`, `ClientCloseout.jsx`, `lib/clientHandover.js`, rules `lib/clientHandoverCore.js`) |
 | `payer_rates` | Contract rates per client, payer, plan, service code and modifier, with start / end dates; no patient data. Changed only by admins / managers / owner / the Contract rates grant (migration 64) | Contract Rates (`ContractRates.jsx`, `RateEditor.jsx`, `lib/payerRates.js`, rules `lib/payerRatesCore.js`), Smart Import, Client Handover |
