@@ -1,7 +1,7 @@
 // 📤 Client Handover, roadmap 11.3: everything held for one client, read for the handover file, and the close-out steps
 // (record, close, wipe, proof) at the end of this file. Only wipeClient() removes anything. The rules for the sheets are in clientHandoverCore.js.
 // The file holds claim numbers, so it is made in the browser and saved on the admin's own computer, never uploaded.
-import { db, getActiveCompany } from './supabase';
+import { db, supabase, getActiveCompany, getTablePrefix } from './supabase';
 import { logAudit } from './audit';
 import { hasAccess } from './access';
 import { ITEM_STATUSES } from './worklist';
@@ -163,16 +163,17 @@ export async function saveSent(client, row, r, user) {
   return saved;
 }
 
-async function setClientActive(client, active, user) {
-  const { data, error } = await db('clients').update({ active, updated_by: user.emp_id, updated_at: now() }).eq('id', client.id).select('id');
-  return !error && data?.length === 1;
+// Through a database function, so someone with only Client Handover access can close a client but not edit it
+async function setClientActive(client, active) {
+  const { data, error } = await supabase.rpc('set_client_active', { p_prefix: getTablePrefix(), p_client_id: client.id, p_active: active });
+  return !error && data === true;
 }
 
 /** Hides the client from pick lists and Follow-ups. Can be undone. */
 export async function closeClient(client, row, user) {
-  if (!await setClientActive(client, false, user)) return false;
+  if (!await setClientActive(client, false)) return false;
   if (!await saveRow(client, row, { closed_at: now(), closed_by: user.emp_id }, user)) {
-    await setClientActive(client, client.active !== false, user);
+    await setClientActive(client, client.active !== false);
     return false;
   }
   logAudit({ actor: user, action: 'client_close', entityType: 'client', entityId: client.id });
@@ -182,9 +183,9 @@ export async function closeClient(client, row, user) {
 
 /** Brings the client back. Wiped claim details stay wiped. */
 export async function reopenClient(client, row, user) {
-  if (!await setClientActive(client, true, user)) return false;
+  if (!await setClientActive(client, true)) return false;
   if (!await saveRow(client, row, { reopened_at: now(), reopened_by: user.emp_id }, user)) {
-    await setClientActive(client, false, user);
+    await setClientActive(client, false);
     return false;
   }
   logAudit({ actor: user, action: 'client_reopen', entityType: 'client', entityId: client.id });
